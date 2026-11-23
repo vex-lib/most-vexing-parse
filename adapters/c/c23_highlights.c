@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "adapters/c/c23_highlights.h"
 #include "adapters/c/c23_lexer.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -33,7 +33,7 @@
  *   bytes count                 // number of ordered highlight spans
  *   bytes capacity              // allocated entry slots
  *   C23HighlightEntry *entries   // owned start/end/role records
- *   const char *source           // borrowed immutable source snapshot
+ *   string source           // borrowed immutable source snapshot
  *   bytes sourceLength          // byte length of that snapshot
  *
  * PRIVATE HELPERS
@@ -71,54 +71,78 @@
  * ============================================================================
  */
 
-typedef struct C23HighlightEntry {
-    bytes start;
-    bytes end;
-    SyntaxRole role;
-} C23HighlightEntry;
-
-typedef struct C23Token {
-    bytes start;
-    bytes end;
-    SyntaxRole role;
-} C23Token;
-
 struct C23Highlights {
     u32 documentId;
     bytes count;
     bytes capacity;
     C23HighlightEntry *entries;
-    const char *source;
+    string source;
     bytes sourceLength;
 };
 
 ;;GETTER
-static inline u32 C23Highlights_documentId(const C23Highlights *self) { return (*self).documentId; }
+static inline u32 C23Highlights_documentId(const C23Highlights *self)
+{
+    return (*self).documentId;
+}
 ;;SETTER
-static inline fn C23Highlights_setDocumentId(C23Highlights *self, u32 v) { (*self).documentId = v; }
+static inline fn C23Highlights_setDocumentId(C23Highlights *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;GETTER
-static inline bytes C23Highlights_count(const C23Highlights *self) { return (*self).count; }
+static inline bytes C23Highlights_count(const C23Highlights *self)
+{
+    return (*self).count;
+}
 ;;SETTER
-static inline fn C23Highlights_setCount(C23Highlights *self, bytes v) { (*self).count = v; }
+static inline fn C23Highlights_setCount(C23Highlights *self, bytes v)
+{
+    (*self).count = v;
+}
 ;;GETTER
-static inline bytes C23Highlights_capacity(const C23Highlights *self) { return (*self).capacity; }
+static inline bytes C23Highlights_capacity(const C23Highlights *self)
+{
+    return (*self).capacity;
+}
 ;;SETTER
-static inline fn C23Highlights_setCapacity(C23Highlights *self, bytes v) { (*self).capacity = v; }
+static inline fn C23Highlights_setCapacity(C23Highlights *self, bytes v)
+{
+    (*self).capacity = v;
+}
 ;;GETTER
-static inline C23HighlightEntry *C23Highlights_entries(const C23Highlights *self) { return (*self).entries; }
+static inline C23HighlightEntry *C23Highlights_entries(const C23Highlights *self)
+{
+    return (*self).entries;
+}
 ;;SETTER
-static inline fn C23Highlights_setEntries(C23Highlights *self, C23HighlightEntry *v) { (*self).entries = v; }
+static inline fn C23Highlights_setEntries(C23Highlights *self, C23HighlightEntry *v)
+{
+    (*self).entries = v;
+}
 ;;GETTER
-static inline const char *C23Highlights_source(const C23Highlights *self) { return (*self).source; }
+static inline string C23Highlights_source(const C23Highlights *self)
+{
+    return (*self).source;
+}
 ;;SETTER
-static inline fn C23Highlights_setSource(C23Highlights *self, const char *v) { (*self).source = v; }
+static inline fn C23Highlights_setSource(C23Highlights *self, string v)
+{
+    (*self).source = v;
+}
 ;;GETTER
-static inline bytes C23Highlights_sourceLength(const C23Highlights *self) { return (*self).sourceLength; }
+static inline bytes C23Highlights_sourceLength(const C23Highlights *self)
+{
+    return (*self).sourceLength;
+}
 ;;SETTER
-static inline fn C23Highlights_setSourceLength(C23Highlights *self, bytes v) { (*self).sourceLength = v; }
+static inline fn C23Highlights_setSourceLength(C23Highlights *self, bytes v)
+{
+    (*self).sourceLength = v;
+}
 
-static bool tokenIs(const C23Token *tokens, bytes count, bytes index, const char *text,
-                    const char *source) {
+static bool tokenIs(const C23Token *tokens, bytes count, bytes index, string text,
+                    string source) {
     if (index >= count)
         return false;
     bytes length = strlen(text);
@@ -128,7 +152,7 @@ static bool tokenIs(const C23Token *tokens, bytes count, bytes index, const char
 }
 
 static bool tokenStartsLine(const C23Token *tokens, bytes count, bytes index,
-                            const char *source) {
+                            string source) {
     if (!tokenIs(tokens, count, index, "#", source))
         return false;
     bytes at = tokens[index].start;
@@ -148,8 +172,8 @@ static bool appendEntry(C23Highlights *self, C23HighlightEntry entry) {
         bytes next = C23Highlights_capacity(self) == 0u ? 64u : C23Highlights_capacity(self) * 2u;
         if (next < C23Highlights_capacity(self) || next > SIZE_MAX / sizeof *C23Highlights_entries(self))
             return false;
-        C23HighlightEntry *grown = realloc(C23Highlights_entries(self),
-                                           next * sizeof *C23Highlights_entries(self));
+        C23HighlightEntry *grown = MemoryArena_realloc(Language_arena(), C23Highlights_entries(self),
+                                                       next * sizeof *C23Highlights_entries(self));
         if (grown == nullptr)
             return false;
         C23Highlights_setEntries(self, grown);
@@ -166,7 +190,7 @@ static bool appendToken(C23Token **tokens, bytes *count, bytes *capacity,
         bytes next = *capacity == 0u ? 64u : *capacity * 2u;
         if (next < *capacity || next > SIZE_MAX / sizeof **tokens)
             return false;
-        C23Token *grown = realloc(*tokens, next * sizeof **tokens);
+        C23Token *grown = MemoryArena_realloc(Language_arena(), *tokens, next * sizeof **tokens);
         if (grown == nullptr)
             return false;
         *tokens = grown;
@@ -176,7 +200,7 @@ static bool appendToken(C23Token **tokens, bytes *count, bytes *capacity,
     return true;
 }
 
-static bool tokenizeC23(u32 documentId, const char *source, bytes length,
+static bool tokenizeC23(u32 documentId, string source, bytes length,
                         C23Token **tokens, bytes *count) {
     C23Lexer *lexer = C23Lexer(documentId, source, length);
     if (lexer == nullptr)
@@ -212,7 +236,7 @@ static bytes previousSignificant(const C23Token *tokens, bytes index) {
 }
 
 static bool previousIsDirectiveHash(const C23Token *tokens, bytes count, bytes index,
-                                    const char *source) {
+                                    string source) {
     bytes previous = previousSignificant(tokens, index);
     return previous != SIZE_MAX
         && tokenStartsLine(tokens, count, previous, source);
@@ -229,7 +253,7 @@ static bytes nextSignificant(const C23Token *tokens, bytes count, bytes index) {
     return SIZE_MAX;
 }
 
-static bool containsNewline(const char *source, bytes start, bytes end) {
+static bool containsNewline(string source, bytes start, bytes end) {
     for (bytes at = start; at < end; ++at) {
         if (source[at] == '\n' || source[at] == '\r')
             return true;
@@ -237,11 +261,13 @@ static bool containsNewline(const char *source, bytes start, bytes end) {
     return false;
 }
 
-// A header-name after #include is one lexical unit even though the token stream
-// splits <locale.h> into punctuation and identifiers. Return the closing '>'
-// index and the opening '<' index only when the whole name stays on one line.
+/**
+ * A header-name after #include is one lexical unit even though the token stream
+ * splits <locale.h> into punctuation and identifiers. Return the closing '>'
+ * index and the opening '<' index only when the whole name stays on one line.
+ */
 static bytes includeHeaderEnd(const C23Token *tokens, bytes count, bytes includeIndex,
-                               const char *source, bytes *openIndex) {
+                               string source, bytes *openIndex) {
     bytes open = includeIndex + 1u;
     if (open >= count || !tokenIs(tokens, count, open, "<", source))
         return SIZE_MAX;
@@ -260,7 +286,7 @@ static bytes includeHeaderEnd(const C23Token *tokens, bytes count, bytes include
     return SIZE_MAX;
 }
 
-static bool identifierAllCaps(const char *source, C23Token token) {
+static bool identifierAllCaps(string source, C23Token token) {
     bool letter = false;
     for (bytes at = token.start; at < token.end; ++at) {
         u8 byte = (u8) source[at];
@@ -272,17 +298,17 @@ static bool identifierAllCaps(const char *source, C23Token token) {
     return letter;
 }
 
-static bool identifierEndsTypeSuffix(const char *source, C23Token token) {
+static bool identifierEndsTypeSuffix(string source, C23Token token) {
     bytes length = token.end - token.start;
     return length >= 2u && source[token.end - 2u] == '_' && source[token.end - 1u] == 't';
 }
 
-static bool identifierStartsUpper(const char *source, C23Token token) {
+static bool identifierStartsUpper(string source, C23Token token) {
     u8 first = (u8) source[token.start];
     return first >= 'A' && first <= 'Z';
 }
 
-static bool identifierHasLower(const char *source, C23Token token) {
+static bool identifierHasLower(string source, C23Token token) {
     for (bytes at = token.start; at < token.end; ++at) {
         u8 byte = (u8) source[at];
         if (byte >= 'a' && byte <= 'z')
@@ -292,7 +318,7 @@ static bool identifierHasLower(const char *source, C23Token token) {
 }
 
 static bool previousIsTagWord(const C23Token *tokens, bytes tokenCount, bytes index,
-                              const char *source) {
+                              string source) {
     bytes previous = previousSignificant(tokens, index);
     return previous != SIZE_MAX
         && (tokenIs(tokens, tokenCount, previous, "struct", source)
@@ -301,7 +327,7 @@ static bool previousIsTagWord(const C23Token *tokens, bytes tokenCount, bytes in
 }
 
 static SyntaxRole classifyIdentifier(const C23Token *tokens, bytes count, bytes index,
-                                     const char *source) {
+                                     string source) {
     C23Token token = tokens[index];
     if (identifierAllCaps(source, token))
         return SYNTAX_ROLE_MACRO;
@@ -326,13 +352,16 @@ static SyntaxRole classifyIdentifier(const C23Token *tokens, bytes count, bytes 
 }
 
 C23Highlights *C23Highlights_0() {
-    C23Highlights *self = calloc(1u, sizeof *self);
-    if (self == nullptr)
+    C23Highlights *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
+    if (self == nullptr) {
         THROW("C23Highlights allocation refused: request %zu bytes", sizeof *self);
+        return nullptr;
+    }
+    memset(self, 0, sizeof *self);
     return self;
 }
 
-C23Highlights *C23Highlights_3(u32 documentId, const char *source, bytes length) {
+C23Highlights *C23Highlights_3(u32 documentId, string source, bytes length) {
     if (documentId == 0u || (source == nullptr && length != 0u)) {
         THROW("C23Highlights rejected source admission for %zu bytes", length);
         return nullptr;
@@ -345,7 +374,7 @@ C23Highlights *C23Highlights_3(u32 documentId, const char *source, bytes length)
     C23Highlights_setSourceLength(self, length);
     C23Token *tokens = nullptr;
     bytes tokenCount = 0u;
-    const char *src = C23Highlights_source(self);
+    string src = C23Highlights_source(self);
     bool success = tokenizeC23(documentId, src, length, &tokens, &tokenCount);
     for (bytes index = 0u; success && index < tokenCount; ++index) {
         C23Token token = tokens[index];
@@ -380,23 +409,26 @@ C23Highlights *C23Highlights_3(u32 documentId, const char *source, bytes length)
             }
         }
     }
-    free(tokens);
+    MemoryArena_free(Language_arena(), tokens);
     if (!success) {
         THROW("C23Highlights analysis allocation failed for %zu source bytes", length);
-        free(C23Highlights_entries(self));
-        free(self);
+        MemoryArena_free(Language_arena(), C23Highlights_entries(self));
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     return self;
 }
 
-C23Highlights *C23Highlights_zero() { return C23Highlights_0(); }
+C23Highlights *C23Highlights_zero()
+{
+    return C23Highlights_0();
+}
 
 fn C23Highlights_free(C23Highlights *self) {
     if (self == nullptr)
         return;
-    free(C23Highlights_entries(self));
-    free(self);
+    MemoryArena_free(Language_arena(), C23Highlights_entries(self));
+    MemoryArena_free(Language_arena(), self);
 }
 
 ;;GETTER

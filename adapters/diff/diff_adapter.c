@@ -51,7 +51,7 @@
  * ----------------------------------------------------------------------------
  * Public module operation:
  *   bool DiffAdapter_classifyLine(bool *inHunk, u32 documentId,
- *       u64 lineStartByte, const char *line, bytes lineLength,
+ *       u64 lineStartByte, string line, bytes lineLength,
  *       Token *outToken)
  *     Classify a recognized unified-diff line and publish its token/state.
  *     Returns false for invalid arguments, offset overflow, embedded NUL, empty
@@ -59,7 +59,7 @@
  *     reports through THROW. Success does not allocate or retain the line.
  *
  * Private static helper:
- *   bool startsWith(const char *line, bytes length, const char *prefix,
+ *   bool startsWith(string line, bytes length, string prefix,
  *       bytes prefixLength)
  *     Bounded byte-prefix test; never reads beyond the caller's span.
  *
@@ -71,13 +71,13 @@
  * ============================================================================
  */
 
-static bool startsWith(const char *line, bytes length, const char *prefix,
+static bool startsWith(string line, bytes length, string prefix,
                        bytes prefixLength) {
     return length >= prefixLength && memcmp(line, prefix, prefixLength) == 0;
 }
 
 bool DiffAdapter_classifyLine(bool *inHunk, u32 documentId,
-                              u64 lineStartByte, const char *line,
+                              u64 lineStartByte, string line,
                               bytes lineLength, Token *outToken) {
     if (inHunk == nullptr || line == nullptr || outToken == nullptr ||
         documentId == 0 || lineLength == 0 ||
@@ -95,23 +95,23 @@ bool DiffAdapter_classifyLine(bool *inHunk, u32 documentId,
         return false;
     }
 
-    static const char diffGit[] = "diff --git ";
-    static const char index[] = "index ";
-    static const char oldFile[] = "--- ";
-    static const char newFile[] = "+++ ";
-    static const char hunk[] = "@@";
-    static const char noNewline[] = "\\ No newline at end of file";
-    static const char newFileMode[] = "new file mode ";
-    static const char deletedFileMode[] = "deleted file mode ";
-    static const char oldMode[] = "old mode ";
-    static const char newMode[] = "new mode ";
-    static const char similarity[] = "similarity index ";
-    static const char renameFrom[] = "rename from ";
-    static const char renameTo[] = "rename to ";
-    static const char binaryFiles[] = "Binary files ";
-    static const char gitBinary[] = "GIT binary patch";
-    static const char literal[] = "literal ";
-    static const char delta[] = "delta ";
+    static const utf8 diffGit[] = "diff --git ";
+    static const utf8 index[] = "index ";
+    static const utf8 oldFile[] = "--- ";
+    static const utf8 newFile[] = "+++ ";
+    static const utf8 hunk[] = "@@";
+    static const utf8 noNewline[] = "\\ No newline at end of file";
+    static const utf8 newFileMode[] = "new file mode ";
+    static const utf8 deletedFileMode[] = "deleted file mode ";
+    static const utf8 oldMode[] = "old mode ";
+    static const utf8 newMode[] = "new mode ";
+    static const utf8 similarity[] = "similarity index ";
+    static const utf8 renameFrom[] = "rename from ";
+    static const utf8 renameTo[] = "rename to ";
+    static const utf8 binaryFiles[] = "Binary files ";
+    static const utf8 gitBinary[] = "GIT binary patch";
+    static const utf8 literal[] = "literal ";
+    static const utf8 delta[] = "delta ";
     TokenKind kind = TOKEN_KIND_UNKNOWN;
     bool nextInHunk = *inHunk;
 

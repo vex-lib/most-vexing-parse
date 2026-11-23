@@ -1,8 +1,8 @@
 #include "vex.h"
 #include "adapters/c/c23_inlay_hints.h"
 #include "adapters/c/c23_lexer.h"
+#include "nio/language_memory.h"
 #include <ctype.h>
-#include <stdlib.h>
 #include <string.h>
 
 ;;DEFINITION
@@ -24,9 +24,9 @@
  *   u32 documentId   // identity shared by all produced hint anchors
  *   bytes count          // number of ordered virtual labels
  *   C23HintEntry *entries // owned offset/label records
- *   char *labelBytes      // owned NUL-terminated labels
+ *   utf8 *labelBytes      // owned NUL-terminated labels
  *   bytes labelByteCount // used bytes in the owned label storage
- *   const char *source    // borrowed immutable source snapshot
+ *   string source    // borrowed immutable source snapshot
  *   bytes sourceLength   // byte length of that snapshot
  *
  * PRIVATE HELPERS
@@ -61,76 +61,99 @@
  * ============================================================================
  */
 
-typedef struct C23HintEntry {
-    bytes offset;
-    bytes labelOffset;
-    bytes labelLength;
-} C23HintEntry;
-
-typedef struct C23Token {
-    bytes start;
-    bytes end;
-    SyntaxRole role;
-} C23Token;
-
-typedef struct C23Parameter {
-    bytes start;
-    bytes end;
-} C23Parameter;
-
-typedef struct C23Signature {
-    bytes nameStart;
-    bytes nameEnd;
-    bytes parameterStart;
-    bytes parameterCount;
-    bytes declarationToken;
-} C23Signature;
-
 struct C23InlayHints {
     u32 documentId;
     bytes count;
     C23HintEntry *entries;
-    char *labelBytes;
+    utf8 *labelBytes;
     bytes labelByteCount;
-    const char *source;
+    string source;
     bytes sourceLength;
 };
 
 ;;GETTER
-static inline bytes C23Signature_parameterStart(const C23Signature *s) { return (*s).parameterStart; }
+static inline bytes C23Signature_parameterStart(const C23Signature *s)
+{
+    return (*s).parameterStart;
+}
 ;;GETTER
-static inline bytes C23Signature_parameterCount(const C23Signature *s) { return (*s).parameterCount; }
+static inline bytes C23Signature_parameterCount(const C23Signature *s)
+{
+    return (*s).parameterCount;
+}
 ;;GETTER
-static inline u32 C23InlayHints_documentId(const C23InlayHints *self) { return (*self).documentId; }
+static inline u32 C23InlayHints_documentId(const C23InlayHints *self)
+{
+    return (*self).documentId;
+}
 ;;SETTER
-static inline fn C23InlayHints_setDocumentId(C23InlayHints *self, u32 v) { (*self).documentId = v; }
+static inline fn C23InlayHints_setDocumentId(C23InlayHints *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;GETTER
-static inline bytes C23InlayHints_count(const C23InlayHints *self) { return (*self).count; }
+static inline bytes C23InlayHints_count(const C23InlayHints *self)
+{
+    return (*self).count;
+}
 ;;SETTER
-static inline fn C23InlayHints_setCount(C23InlayHints *self, bytes v) { (*self).count = v; }
+static inline fn C23InlayHints_setCount(C23InlayHints *self, bytes v)
+{
+    (*self).count = v;
+}
 ;;GETTER
-static inline C23HintEntry *C23InlayHints_entries(const C23InlayHints *self) { return (*self).entries; }
+static inline C23HintEntry *C23InlayHints_entries(const C23InlayHints *self)
+{
+    return (*self).entries;
+}
 ;;SETTER
-static inline fn C23InlayHints_setEntries(C23InlayHints *self, C23HintEntry *v) { (*self).entries = v; }
+static inline fn C23InlayHints_setEntries(C23InlayHints *self, C23HintEntry *v)
+{
+    (*self).entries = v;
+}
 ;;GETTER
-static inline char *C23InlayHints_labelBytes(const C23InlayHints *self) { return (*self).labelBytes; }
+static inline utf8 *C23InlayHints_labelBytes(const C23InlayHints *self)
+{
+    return (*self).labelBytes;
+}
 ;;SETTER
-static inline fn C23InlayHints_setLabelBytes(C23InlayHints *self, char *v) { (*self).labelBytes = v; }
+static inline fn C23InlayHints_setLabelBytes(C23InlayHints *self, utf8 *v)
+{
+    (*self).labelBytes = v;
+}
 ;;GETTER
-static inline bytes C23InlayHints_labelByteCount(const C23InlayHints *self) { return (*self).labelByteCount; }
+static inline bytes C23InlayHints_labelByteCount(const C23InlayHints *self)
+{
+    return (*self).labelByteCount;
+}
 ;;SETTER
-static inline fn C23InlayHints_setLabelByteCount(C23InlayHints *self, bytes v) { (*self).labelByteCount = v; }
+static inline fn C23InlayHints_setLabelByteCount(C23InlayHints *self, bytes v)
+{
+    (*self).labelByteCount = v;
+}
 ;;GETTER
-static inline const char *C23InlayHints_source(const C23InlayHints *self) { return (*self).source; }
+static inline string C23InlayHints_source(const C23InlayHints *self)
+{
+    return (*self).source;
+}
 ;;SETTER
-static inline fn C23InlayHints_setSource(C23InlayHints *self, const char *v) { (*self).source = v; }
+static inline fn C23InlayHints_setSource(C23InlayHints *self, string v)
+{
+    (*self).source = v;
+}
 ;;GETTER
-static inline bytes C23InlayHints_sourceLength(const C23InlayHints *self) { return (*self).sourceLength; }
+static inline bytes C23InlayHints_sourceLength(const C23InlayHints *self)
+{
+    return (*self).sourceLength;
+}
 ;;SETTER
-static inline fn C23InlayHints_setSourceLength(C23InlayHints *self, bytes v) { (*self).sourceLength = v; }
+static inline fn C23InlayHints_setSourceLength(C23InlayHints *self, bytes v)
+{
+    (*self).sourceLength = v;
+}
 
-static bool tokenIs(const C23Token *tokens, bytes count, bytes index, const char *text,
-                    const char *source) {
+static bool tokenIs(const C23Token *tokens, bytes count, bytes index, string text,
+                    string source) {
     if (index >= count)
         return false;
     bytes length = strlen(text);
@@ -145,7 +168,7 @@ static bool appendToken(C23Token **tokens, bytes *count, bytes *capacity,
         bytes next = *capacity == 0u ? 64u : *capacity * 2u;
         if (next < *capacity || next > SIZE_MAX / sizeof **tokens)
             return false;
-        C23Token *grown = realloc(*tokens, next * sizeof **tokens);
+        C23Token *grown = MemoryArena_realloc(Language_arena(), *tokens, next * sizeof **tokens);
         if (grown == nullptr)
             return false;
         *tokens = grown;
@@ -155,7 +178,7 @@ static bool appendToken(C23Token **tokens, bytes *count, bytes *capacity,
     return true;
 }
 
-static bool tokenize(u32 documentId, const char *source, bytes length,
+static bool tokenize(u32 documentId, string source, bytes length,
                      C23Token **tokens, bytes *count) {
     C23Lexer *lexer = C23Lexer(documentId, source, length);
     if (lexer == nullptr)
@@ -183,7 +206,7 @@ static bool tokenize(u32 documentId, const char *source, bytes length,
 }
 
 static bytes matchingClose(const C23Token *tokens, bytes count, bytes open,
-                            const char *source) {
+                            string source) {
     bytes depth = 0u;
     for (bytes index = open; index < count; ++index) {
         if (tokenIs(tokens, count, index, "(", source))
@@ -198,11 +221,11 @@ static bool isIdentifier(C23Token token) {
     return token.role == SYNTAX_ROLE_IDENTIFIER;
 }
 
-static bool isTypePrefix(C23Token token, const char *source) {
+static bool isTypePrefix(C23Token token, string source) {
     if (isIdentifier(token))
         return true;
-    static const char *const typeWords[] = {
-        "auto", "bool", "char", "char8_t", "d64", "f32", "int", "long",
+    static string const typeWords[] = {
+        "auto", "bool", "utf8", "char8_t", "d64", "f32", "int", "long",
         "short", "signed", "unsigned", "void", "wchar_t", "_Bool", "_BitInt",
         "_Complex", "_Decimal32", "_Decimal64", "_Decimal128", "struct", "union",
         "enum"
@@ -220,7 +243,7 @@ static bool appendParameter(C23Parameter **parameters, bytes *count,
         bytes next = *capacity == 0u ? 16u : *capacity * 2u;
         if (next < *capacity || next > SIZE_MAX / sizeof **parameters)
             return false;
-        C23Parameter *grown = realloc(*parameters, next * sizeof **parameters);
+        C23Parameter *grown = MemoryArena_realloc(Language_arena(), *parameters, next * sizeof **parameters);
         if (grown == nullptr)
             return false;
         *parameters = grown;
@@ -236,7 +259,7 @@ static bool appendSignature(C23Signature **signatures, bytes *count,
         bytes next = *capacity == 0u ? 16u : *capacity * 2u;
         if (next < *capacity || next > SIZE_MAX / sizeof **signatures)
             return false;
-        C23Signature *grown = realloc(*signatures, next * sizeof **signatures);
+        C23Signature *grown = MemoryArena_realloc(Language_arena(), *signatures, next * sizeof **signatures);
         if (grown == nullptr)
             return false;
         *signatures = grown;
@@ -254,15 +277,15 @@ static bool appendHint(C23InlayHints *self, bytes offset, bytes nameStart,
     bytes labelLength = nameEnd - nameStart + 1u;
     if (C23InlayHints_count(self) + 1u > SIZE_MAX / sizeof *C23InlayHints_entries(self))
         return false;
-    C23HintEntry *entries = realloc(C23InlayHints_entries(self),
-                                    (C23InlayHints_count(self) + 1u) * sizeof *C23InlayHints_entries(self));
+    C23HintEntry *entries = MemoryArena_realloc(Language_arena(), C23InlayHints_entries(self),
+                                                (C23InlayHints_count(self) + 1u) * sizeof *C23InlayHints_entries(self));
     if (entries == nullptr)
         return false;
     C23InlayHints_setEntries(self, entries);
     bytes used = C23InlayHints_labelByteCount(self);
     if (used > SIZE_MAX - labelLength - 1u)
         return false;
-    char *labels = realloc(C23InlayHints_labelBytes(self), used + labelLength + 1u);
+    utf8 *labels = MemoryArena_realloc(Language_arena(), C23InlayHints_labelBytes(self), used + labelLength + 1u);
     if (labels == nullptr)
         return false;
     C23InlayHints_setLabelBytes(self, labels);
@@ -283,7 +306,7 @@ static bool collectSignatures(C23InlayHints *self, const C23Token *tokens,
                               bytes *signatureCount) {
     bytes parameterCapacity = 0u;
     bytes signatureCapacity = 0u;
-    const char *source = C23InlayHints_source(self);
+    string source = C23InlayHints_source(self);
     for (bytes open = 1u; open + 1u < tokenCount; ++open) {
         if (!tokenIs(tokens, tokenCount, open, "(", source)
             || !isIdentifier(tokens[open - 1u]) || open < 2u
@@ -365,7 +388,7 @@ static bool collectSignatures(C23InlayHints *self, const C23Token *tokens,
 static bool matchCalls(C23InlayHints *self, const C23Token *tokens,
                        bytes tokenCount, const C23Parameter *parameters,
                        const C23Signature *signatures, bytes signatureCount) {
-    const char *source = C23InlayHints_source(self);
+    string source = C23InlayHints_source(self);
     for (bytes nameIndex = 0u; nameIndex + 1u < tokenCount; ++nameIndex) {
         if (!isIdentifier(tokens[nameIndex])
             || !tokenIs(tokens, tokenCount, nameIndex + 1u, "(", source))
@@ -473,13 +496,16 @@ static bool matchCalls(C23InlayHints *self, const C23Token *tokens,
 }
 
 C23InlayHints *C23InlayHints_0() {
-    C23InlayHints *self = calloc(1u, sizeof *self);
-    if (self == nullptr)
+    C23InlayHints *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
+    if (self == nullptr) {
         THROW("C23InlayHints allocation refused: request %zu bytes", sizeof *self);
+        return nullptr;
+    }
+    memset(self, 0, sizeof *self);
     return self;
 }
 
-C23InlayHints *C23InlayHints_3(u32 documentId, const char *source, bytes length) {
+C23InlayHints *C23InlayHints_3(u32 documentId, string source, bytes length) {
     if (documentId == 0u || (source == nullptr && length != 0u)) {
         THROW("C23InlayHints rejected source admission for %zu bytes", length);
         return nullptr;
@@ -500,9 +526,9 @@ C23InlayHints *C23InlayHints_3(u32 documentId, const char *source, bytes length)
         && collectSignatures(self, tokens, tokenCount, &parameters, &parameterCount,
                              &signatures, &signatureCount)
         && matchCalls(self, tokens, tokenCount, parameters, signatures, signatureCount);
-    free(tokens);
-    free(parameters);
-    free(signatures);
+    MemoryArena_free(Language_arena(), tokens);
+    MemoryArena_free(Language_arena(), parameters);
+    MemoryArena_free(Language_arena(), signatures);
     if (!success) {
         THROW("C23InlayHints analysis allocation failed for %zu source bytes", length);
         C23InlayHints_free(self);
@@ -511,14 +537,17 @@ C23InlayHints *C23InlayHints_3(u32 documentId, const char *source, bytes length)
     return self;
 }
 
-C23InlayHints *C23InlayHints_zero() { return C23InlayHints_0(); }
+C23InlayHints *C23InlayHints_zero()
+{
+    return C23InlayHints_0();
+}
 
 fn C23InlayHints_free(C23InlayHints *self) {
     if (self == nullptr)
         return;
-    free(C23InlayHints_entries(self));
-    free(C23InlayHints_labelBytes(self));
-    free(self);
+    MemoryArena_free(Language_arena(), C23InlayHints_entries(self));
+    MemoryArena_free(Language_arena(), C23InlayHints_labelBytes(self));
+    MemoryArena_free(Language_arena(), self);
 }
 
 ;;GETTER
@@ -535,7 +564,7 @@ bytes C23InlayHints_getOffset(const C23InlayHints *self, bytes index) {
     C23HintEntry entry = C23InlayHints_entries(self)[index];
     return entry.offset;
 }
-const char *C23InlayHints_getLabel(const C23InlayHints *self, bytes index) {
+string C23InlayHints_getLabel(const C23InlayHints *self, bytes index) {
     if (self == nullptr || index >= C23InlayHints_count(self))
         return nullptr;
     C23HintEntry entry = C23InlayHints_entries(self)[index];

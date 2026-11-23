@@ -14,7 +14,7 @@
  * FUNCTION REGISTRY: C23Adapter_adapter returns the borrowed static table.
  * CONTRACT: one adapter instance serves strict C23 tokens only. */
 
-static any openC23(u32 documentId, const char *source, bytes length) {
+static any openC23(u32 documentId, string source, bytes length) {
     return C23Lexer_3(documentId, source, length);
 }
 
@@ -23,7 +23,10 @@ static LanguageLexResult nextC23(any session) {
     return LanguageLexResult_2(step.hasSpan, step.span);
 }
 
-static fn closeC23(any session) { C23Lexer_free(session); }
+static fn closeC23(any session)
+{
+    C23Lexer_free(session);
+}
 
 const LanguageAdapter *C23Adapter_adapter() {
     static const LanguageAdapter adapter = {

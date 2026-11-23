@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "adapters/c/c23_lexer.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -23,17 +24,17 @@
  * CLASS: C23Lexer (adapters/c/c23_lexer.c)
  * STRUCT FIELDS (Mirroring adapters/c/c23_lexer.c)
  *   u32 documentId       host-assigned immutable snapshot identity
- *   const char *source        borrowed immutable source bytes
+ *   string source        borrowed immutable source bytes
  *   bytes length             admitted source byte count
  *   bytes offset             next unread byte position
  *   C23LexerProfile profile   strict C23 or explicit annotation presentation
  *   bool stopped              cursor is stopped by an impossible span-extent guard
  *   u8 mode               normal, comment, string or character continuation
- *   char quote                active string/character delimiter
+ *   utf8 quote                active string/character delimiter
  *   bool docComment            current comment token has documentation prefix
  * PRIVATE HELPER RECORDS
  *   Utf8ScalarResult { bool valid; bytes length; } // UTF-8 result and extent
- *   QuotePrefixResult { bool matched; bytes quoteAt; char quote; } // literal prefix
+ *   QuotePrefixResult { bool matched; bytes quoteAt; utf8 quote; } // literal prefix
  * PRIVATE HELPERS
  *   identifierStart/Continue(byte) ASCII identifier predicates
  *   continuation(byte)                UTF-8 continuation-byte predicate
@@ -51,13 +52,13 @@
  *   scanQuotedPart                     literal admission and continuation
  *   scanComment/invalidSpan            comment continuation and invalid range result
  * FUNCTION REGISTRY
- *   C23Lexer *C23Lexer_0(), C23Lexer *C23Lexer_3(u32,const char*,bytes)
+ *   C23Lexer *C23Lexer_0(), C23Lexer *C23Lexer_3(u32,string ,bytes)
  *   C23Lexer *C23Lexer_zero()
  *   fn C23Lexer_free(C23Lexer*)
- *   bool C23Lexer_setSource(C23Lexer*,u32,const char*,bytes)
+ *   bool C23Lexer_setSource(C23Lexer*,u32,string ,bytes)
  *   bool C23Lexer_setProfile(C23Lexer*,C23LexerProfile)
  *   u32 C23Lexer_getDocumentId(const C23Lexer*)
- *   const char *C23Lexer_getSource(const C23Lexer*)
+ *   string C23Lexer_getSource(const C23Lexer*)
  *   bytes C23Lexer_getLength/getOffset(const C23Lexer*)
  *   C23LexerProfile C23Lexer_getProfile(const C23Lexer*)
  *   bool C23Lexer_isDone(const C23Lexer*)
@@ -73,52 +74,106 @@
 
 struct C23Lexer {
     u32 documentId;
-    const char *source;
+    string source;
     bytes length;
     bytes offset;
     C23LexerProfile profile;
     bool stopped;
     u8 mode;
-    char quote;
+    utf8 quote;
     bool docComment;
 };
 
 ;;GETTER
-static inline u32 C23Lexer_documentId(const C23Lexer *self) { return (*self).documentId; }
+static inline u32 C23Lexer_documentId(const C23Lexer *self)
+{
+    return (*self).documentId;
+}
 ;;SETTER
-static inline fn C23Lexer_setDocumentId(C23Lexer *self, u32 v) { (*self).documentId = v; }
+static inline fn C23Lexer_setDocumentId(C23Lexer *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;GETTER
-static inline const char *C23Lexer_source(const C23Lexer *self) { return (*self).source; }
+static inline string C23Lexer_source(const C23Lexer *self)
+{
+    return (*self).source;
+}
 ;;SETTER
-static inline fn C23Lexer_setSourcePtr(C23Lexer *self, const char *v) { (*self).source = v; }
+static inline fn C23Lexer_setSourcePtr(C23Lexer *self, string v)
+{
+    (*self).source = v;
+}
 ;;GETTER
-static inline bytes C23Lexer_length(const C23Lexer *self) { return (*self).length; }
+static inline bytes C23Lexer_length(const C23Lexer *self)
+{
+    return (*self).length;
+}
 ;;SETTER
-static inline fn C23Lexer_setLength(C23Lexer *self, bytes v) { (*self).length = v; }
+static inline fn C23Lexer_setLength(C23Lexer *self, bytes v)
+{
+    (*self).length = v;
+}
 ;;GETTER
-static inline bytes C23Lexer_offset(const C23Lexer *self) { return (*self).offset; }
+static inline bytes C23Lexer_offset(const C23Lexer *self)
+{
+    return (*self).offset;
+}
 ;;SETTER
-static inline fn C23Lexer_setOffset(C23Lexer *self, bytes v) { (*self).offset = v; }
+static inline fn C23Lexer_setOffset(C23Lexer *self, bytes v)
+{
+    (*self).offset = v;
+}
 ;;GETTER
-static inline C23LexerProfile C23Lexer_profile(const C23Lexer *self) { return (*self).profile; }
+static inline C23LexerProfile C23Lexer_profile(const C23Lexer *self)
+{
+    return (*self).profile;
+}
 ;;SETTER
-static inline fn C23Lexer_setProfileField(C23Lexer *self, C23LexerProfile v) { (*self).profile = v; }
+static inline fn C23Lexer_setProfileField(C23Lexer *self, C23LexerProfile v)
+{
+    (*self).profile = v;
+}
 ;;GETTER
-static inline bool C23Lexer_stopped(const C23Lexer *self) { return (*self).stopped; }
+static inline bool C23Lexer_stopped(const C23Lexer *self)
+{
+    return (*self).stopped;
+}
 ;;SETTER
-static inline fn C23Lexer_setStopped(C23Lexer *self, bool v) { (*self).stopped = v; }
+static inline fn C23Lexer_setStopped(C23Lexer *self, bool v)
+{
+    (*self).stopped = v;
+}
 ;;GETTER
-static inline u8 C23Lexer_mode(const C23Lexer *self) { return (*self).mode; }
+static inline u8 C23Lexer_mode(const C23Lexer *self)
+{
+    return (*self).mode;
+}
 ;;SETTER
-static inline fn C23Lexer_setMode(C23Lexer *self, u8 v) { (*self).mode = v; }
+static inline fn C23Lexer_setMode(C23Lexer *self, u8 v)
+{
+    (*self).mode = v;
+}
 ;;GETTER
-static inline char C23Lexer_quote(const C23Lexer *self) { return (*self).quote; }
+static inline utf8 C23Lexer_quote(const C23Lexer *self)
+{
+    return (*self).quote;
+}
 ;;SETTER
-static inline fn C23Lexer_setQuote(C23Lexer *self, char v) { (*self).quote = v; }
+static inline fn C23Lexer_setQuote(C23Lexer *self, utf8 v)
+{
+    (*self).quote = v;
+}
 ;;GETTER
-static inline bool C23Lexer_docComment(const C23Lexer *self) { return (*self).docComment; }
+static inline bool C23Lexer_docComment(const C23Lexer *self)
+{
+    return (*self).docComment;
+}
 ;;SETTER
-static inline fn C23Lexer_setDocComment(C23Lexer *self, bool v) { (*self).docComment = v; }
+static inline fn C23Lexer_setDocComment(C23Lexer *self, bool v)
+{
+    (*self).docComment = v;
+}
 
 enum {
     C23_LEXER_MODE_NORMAL = 0u,
@@ -145,43 +200,40 @@ static bytes utf8SubpartLength(const u8 *data, bytes length, bytes offset) {
     if (lead < 0x80u)
         return 1u;
     if (lead >= 0xC2u && lead <= 0xDFu) {
-        if (offset + 1u < length && continuation(data[offset + 1u])) return 2u;
+        if (offset + 1u < length && continuation(data[offset + 1u]))
+            return 2u;
         return 1u;
     }
     if (lead >= 0xE0u && lead <= 0xEFu) {
-        if (offset + 1u >= length) return 1u;
+        if (offset + 1u >= length)
+            return 1u;
         u8 second = data[offset + 1u];
         bool secondValid = continuation(second)
             && !(lead == 0xE0u && second < 0xA0u)
             && !(lead == 0xEDu && second > 0x9Fu);
-        if (!secondValid) return 1u;
-        if (offset + 2u < length && continuation(data[offset + 2u])) return 3u;
+        if (!secondValid)
+            return 1u;
+        if (offset + 2u < length && continuation(data[offset + 2u]))
+            return 3u;
         return 2u;
     }
     if (lead >= 0xF0u && lead <= 0xF4u) {
-        if (offset + 1u >= length) return 1u;
+        if (offset + 1u >= length)
+            return 1u;
         u8 second = data[offset + 1u];
         bool secondValid = continuation(second)
             && !(lead == 0xF0u && second < 0x90u)
             && !(lead == 0xF4u && second > 0x8Fu);
-        if (!secondValid) return 1u;
-        if (offset + 2u >= length || !continuation(data[offset + 2u])) return 2u;
-        if (offset + 3u < length && continuation(data[offset + 3u])) return 4u;
+        if (!secondValid)
+            return 1u;
+        if (offset + 2u >= length || !continuation(data[offset + 2u]))
+            return 2u;
+        if (offset + 3u < length && continuation(data[offset + 3u]))
+            return 4u;
         return 3u;
     }
     return 1u;
 }
-
-typedef struct Utf8ScalarResult {
-    bool valid;
-    bytes length;
-} Utf8ScalarResult;
-
-typedef struct QuotePrefixResult {
-    bool matched;
-    bytes quoteAt;
-    char quote;
-} QuotePrefixResult;
 
 static Utf8ScalarResult validUtf8Scalar(const u8 *data, bytes length,
                                         bytes offset) {
@@ -193,19 +245,19 @@ static Utf8ScalarResult validUtf8Scalar(const u8 *data, bytes length,
     return (Utf8ScalarResult) { .valid = valid, .length = span };
 }
 
-static bool startsWith(const char *source, bytes length, bytes offset, const char *text) {
+static bool startsWith(string source, bytes length, bytes offset, string text) {
     bytes textLength = strlen(text);
     return offset <= length && textLength <= length - offset
         && memcmp(source + offset, text, textLength) == 0;
 }
 
-static bool wordIs(const char *source, bytes length, const char *text) {
+static bool wordIs(string source, bytes length, string text) {
     return strlen(text) == length && memcmp(source, text, length) == 0;
 }
 
-static SyntaxRole keywordRole(const char *word, bytes length) {
-    static const char *const keywords[] = {
-        "alignas", "alignof", "auto", "bool", "break", "case", "char", "char8_t",
+static SyntaxRole keywordRole(string word, bytes length) {
+    static string const keywords[] = {
+        "alignas", "alignof", "auto", "bool", "break", "case", "utf8", "char8_t",
         "const", "constexpr", "continue", "default", "do", "d64", "else", "enum",
         "extern", "false", "f32", "for", "goto", "if", "inline", "int", "long",
         "nullptr", "register", "restrict", "return", "short", "signed", "sizeof", "static",
@@ -231,7 +283,7 @@ static bytes skipWhitespace(const C23Lexer *self, bytes offset) {
     return offset;
 }
 
-static bytes numberEnd(const char *source, bytes length, bytes start) {
+static bytes numberEnd(string source, bytes length, bytes start) {
     bytes offset = start;
     while (offset < length) {
         u8 byte = (u8) source[offset];
@@ -256,8 +308,8 @@ static bytes numberEnd(const char *source, bytes length, bytes start) {
     return offset;
 }
 
-static bytes punctuatorEnd(const char *source, bytes length, bytes start) {
-    static const char *const punctuators[] = {
+static bytes punctuatorEnd(string source, bytes length, bytes start) {
+    static string const punctuators[] = {
         "%:%:", "<<=", ">>=", "...", "->", "++", "--", "&&", "||",
         "<=", ">=", "==", "!=", "*=", "/=", "%=", "+=", "-=", "<<", ">>",
         "&=", "^=", "|=", "##", "<:", ":>", "<%", "%>", "%:",
@@ -270,20 +322,20 @@ static bytes punctuatorEnd(const char *source, bytes length, bytes start) {
     return start;
 }
 
-static bool tokenIs(const char *source, bytes start, bytes end, const char *token) {
+static bool tokenIs(string source, bytes start, bytes end, string token) {
     bytes tokenLength = strlen(token);
     return end - start == tokenLength && memcmp(source + start, token, tokenLength) == 0;
 }
 
-static SyntaxRole punctuatorRole(const char *source, bytes start, bytes end) {
-    static const char *const brackets[] = {"<:", ":>", "<%", "%>"};
-    static const char *const punctuation[] = {"...", "#", "##", "%:", "%:%:"};
-    if ((end - start == 1u && strchr("()[]{}", source[start]) != nullptr))
+static SyntaxRole punctuatorRole(string source, bytes start, bytes end) {
+    static string const brackets[] = {"<:", ":>", "<%", "%>"};
+    static string const punctuation[] = {"...", "#", "##", "%:", "%:%:"};
+    if (end - start == 1u && string_findChar("()[]{}", source[start]) != SIZE_MAX)
         return SYNTAX_ROLE_BRACKET;
     for (bytes index = 0u; index < sizeof brackets / sizeof brackets[0]; ++index)
         if (tokenIs(source, start, end, brackets[index]))
             return SYNTAX_ROLE_BRACKET;
-    if ((end - start == 1u && strchr(".,:;", source[start]) != nullptr))
+    if (end - start == 1u && string_findChar(".,:;", source[start]) != SIZE_MAX)
         return SYNTAX_ROLE_PUNCTUATION;
     for (bytes index = 0u; index < sizeof punctuation / sizeof punctuation[0]; ++index)
         if (tokenIs(source, start, end, punctuation[index]))
@@ -292,12 +344,12 @@ static SyntaxRole punctuatorRole(const char *source, bytes start, bytes end) {
 }
 
 static SyntaxSpan makeSpan(const C23Lexer *self, bytes start, bytes end,
-                           SyntaxRole role, const char *styleKey) {
+                           SyntaxRole role, string styleKey) {
     return SyntaxSpan_3(SourceRange_3(C23Lexer_documentId(self), start, end), role, styleKey);
 }
 
-static QuotePrefixResult quotePrefix(const char *source, bytes length, bytes start) {
-    static const char *const prefixes[] = {"u8", "u", "U", "L"};
+static QuotePrefixResult quotePrefix(string source, bytes length, bytes start) {
+    static string const prefixes[] = {"u8", "u", "U", "L"};
     if (source[start] == '"' || source[start] == '\'') {
         return (QuotePrefixResult) {
             .matched = true, .quoteAt = start, .quote = source[start]
@@ -322,7 +374,7 @@ static C23LexStep invalidSpan(C23Lexer *self, bytes start, bytes end) {
 }
 
 static C23LexStep scanComment(C23Lexer *self, bytes start) {
-    const char *source = C23Lexer_source(self);
+    string source = C23Lexer_source(self);
     bool blockComment = C23Lexer_mode(self) == C23_LEXER_MODE_BLOCK_COMMENT;
     bytes end = C23Lexer_offset(self) > start ? C23Lexer_offset(self) : start;
     while (end < C23Lexer_length(self)) {
@@ -377,7 +429,7 @@ static C23LexStep scanComment(C23Lexer *self, bytes start) {
 }
 
 static C23LexStep scanQuotedPart(C23Lexer *self, bytes start, bool opening) {
-    const char *source = C23Lexer_source(self);
+    string source = C23Lexer_source(self);
     bytes end = start;
     if (opening) {
         QuotePrefixResult prefix = quotePrefix(source, C23Lexer_length(self), start);
@@ -446,13 +498,16 @@ static C23LexStep scanQuotedPart(C23Lexer *self, bytes start, bool opening) {
 }
 
 C23Lexer *C23Lexer_0() {
-    C23Lexer *self = calloc(1u, sizeof *self);
-    if (self == nullptr)
+    C23Lexer *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
+    if (self == nullptr) {
         THROW("C23Lexer could not allocate empty lexer");
+        return nullptr;
+    }
+    memset(self, 0, sizeof *self);
     return self;
 }
 
-C23Lexer *C23Lexer_3(u32 documentId, const char *source, bytes length) {
+C23Lexer *C23Lexer_3(u32 documentId, string source, bytes length) {
     C23Lexer *self = C23Lexer_0();
     if (self == nullptr)
         return nullptr;
@@ -468,11 +523,11 @@ C23Lexer *C23Lexer_zero() {
 }
 
 fn C23Lexer_free(C23Lexer *self) {
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool C23Lexer_setSource(C23Lexer *self, u32 documentId,
-                        const char *source, bytes length) {
+                        string source, bytes length) {
     if (self == nullptr || documentId == 0u || (source == nullptr && length != 0u)) {
         THROW("C23Lexer rejected source admission: document id/source invalid for %zu bytes", length);
         return false;
@@ -501,7 +556,7 @@ bool C23Lexer_setProfile(C23Lexer *self, C23LexerProfile profile) {
 u32 C23Lexer_getDocumentId(const C23Lexer *self) {
     return self == nullptr ? 0u : C23Lexer_documentId(self);
 }
-const char *C23Lexer_getSource(const C23Lexer *self) {
+string C23Lexer_getSource(const C23Lexer *self) {
     return self == nullptr ? nullptr : C23Lexer_source(self);
 }
 bytes C23Lexer_getLength(const C23Lexer *self) {
@@ -532,7 +587,7 @@ C23LexStep C23Lexer_next(C23Lexer *self) {
         C23Lexer_setOffset(self, C23Lexer_length(self));
         return C23LexStep_0();
     }
-    const char *source = C23Lexer_source(self);
+    string source = C23Lexer_source(self);
     bytes length = C23Lexer_length(self);
     if (C23Lexer_mode(self) == C23_LEXER_MODE_LINE_COMMENT
         || C23Lexer_mode(self) == C23_LEXER_MODE_BLOCK_COMMENT)
@@ -541,7 +596,7 @@ C23LexStep C23Lexer_next(C23Lexer *self) {
         return scanQuotedPart(self, start, false);
     bytes end = start;
     SyntaxRole role = SYNTAX_ROLE_PUNCTUATION;
-    const char *styleKey = nullptr;
+    string styleKey = nullptr;
     u8 byte = (u8) source[start];
 
     if (byte == 0u) {
@@ -583,7 +638,8 @@ C23LexStep C23Lexer_next(C23Lexer *self) {
                 --lineStart;
             bool onlyIndent = true;
             for (bytes at = lineStart; at < start; ++at)
-                if (source[at] != ' ' && source[at] != '\t') onlyIndent = false;
+                if (source[at] != ' ' && source[at] != '\t')
+                    onlyIndent = false;
             if (onlyIndent) {
                 end = start + 2u;
                 role = SYNTAX_ROLE_ANNOTATION_SIGIL;
@@ -610,13 +666,15 @@ C23LexStep C23Lexer_next(C23Lexer *self) {
 }
 
 BoundedText C23Lexer_toString(const C23Lexer *self) {
-    if (self == nullptr) return BoundedText_1("nullptr");
+    if (self == nullptr)
+        return BoundedText_1("nullptr");
     return BoundedText_format("C23Lexer(document=%u, length=%zu, offset=%zu)",
                               C23Lexer_documentId(self), C23Lexer_length(self), C23Lexer_offset(self));
 }
 
 BoundedText C23Lexer_toStringStruct(const C23Lexer *self) {
-    if (self == nullptr) return BoundedText_1("nullptr");
+    if (self == nullptr)
+        return BoundedText_1("nullptr");
     return BoundedText_format("C23Lexer { documentId=%u, source=%p, length=%zu, offset=%zu, profile=%u, stopped=%s, mode=%u, quote=%u, docComment=%s }",
                               C23Lexer_documentId(self), (any) C23Lexer_source(self), C23Lexer_length(self),
                               C23Lexer_offset(self), (u32) C23Lexer_profile(self),

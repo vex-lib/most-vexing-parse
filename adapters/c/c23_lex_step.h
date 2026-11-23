@@ -5,7 +5,7 @@
 #include "analysis/syntax_span.h"
 #include "text/bounded_text.h"
 
-// A pull result. hasSpan=false always pairs with a zero SyntaxSpan.
+/** A pull result. hasSpan=false always pairs with a zero SyntaxSpan. */
 typedef struct C23LexStep {
     bool hasSpan;
     SyntaxSpan span;
