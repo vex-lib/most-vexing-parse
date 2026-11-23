@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "lang/language_registry.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -25,39 +26,75 @@ struct LanguageRegistry {
 };
 
 ;;GETTER
-static inline bytes LanguageRegistry_count(const LanguageRegistry *self) { return (*self).count; }
+static inline bytes LanguageRegistry_count(const LanguageRegistry *self)
+{
+    return (*self).count;
+}
 ;;SETTER
-static inline fn LanguageRegistry_setCount(LanguageRegistry *self, bytes v) { (*self).count = v; }
+static inline fn LanguageRegistry_setCount(LanguageRegistry *self, bytes v)
+{
+    (*self).count = v;
+}
 ;;GETTER
-static inline bytes LanguageRegistry_capacity(const LanguageRegistry *self) { return (*self).capacity; }
+static inline bytes LanguageRegistry_capacity(const LanguageRegistry *self)
+{
+    return (*self).capacity;
+}
 ;;SETTER
-static inline fn LanguageRegistry_setCapacity(LanguageRegistry *self, bytes v) { (*self).capacity = v; }
+static inline fn LanguageRegistry_setCapacity(LanguageRegistry *self, bytes v)
+{
+    (*self).capacity = v;
+}
 ;;GETTER
-static inline const LanguageAdapter **LanguageRegistry_adapters(const LanguageRegistry *self) { return (*self).adapters; }
+static inline const LanguageAdapter **LanguageRegistry_adapters(const LanguageRegistry *self)
+{
+    return (*self).adapters;
+}
 ;;SETTER
-static inline fn LanguageRegistry_setAdapters(LanguageRegistry *self, const LanguageAdapter **v) { (*self).adapters = v; }
+static inline fn LanguageRegistry_setAdapters(LanguageRegistry *self, const LanguageAdapter **v)
+{
+    (*self).adapters = v;
+}
 ;;GETTER
-static inline u64 LanguageRegistry_exhaustionCount(const LanguageRegistry *self) { return (*self).exhaustionCount; }
+static inline u64 LanguageRegistry_exhaustionCount(const LanguageRegistry *self)
+{
+    return (*self).exhaustionCount;
+}
 ;;SETTER
-static inline fn LanguageRegistry_setExhaustionCount(LanguageRegistry *self, u64 v) { (*self).exhaustionCount = v; }
+static inline fn LanguageRegistry_setExhaustionCount(LanguageRegistry *self, u64 v)
+{
+    (*self).exhaustionCount = v;
+}
 ;;GETTER
-static inline bool LanguageRegistry_exhaustionReported(const LanguageRegistry *self) { return (*self).exhaustionReported; }
+static inline bool LanguageRegistry_exhaustionReported(const LanguageRegistry *self)
+{
+    return (*self).exhaustionReported;
+}
 ;;SETTER
-static inline fn LanguageRegistry_setExhaustionReported(LanguageRegistry *self, bool v) { (*self).exhaustionReported = v; }
+static inline fn LanguageRegistry_setExhaustionReported(LanguageRegistry *self, bool v)
+{
+    (*self).exhaustionReported = v;
+}
 
 LanguageRegistry *LanguageRegistry_0() {
-    LanguageRegistry *self = calloc(1u, sizeof *self);
-    if (self == nullptr)
+    LanguageRegistry *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
+    if (self == nullptr) {
         THROW("LanguageRegistry: allocation failed for registry object");
+        return nullptr;
+    }
+    memset(self, 0, sizeof *self);
     return self;
 }
-LanguageRegistry *LanguageRegistry_zero() { return LanguageRegistry_0(); }
+LanguageRegistry *LanguageRegistry_zero()
+{
+    return LanguageRegistry_0();
+}
 fn LanguageRegistry_free(LanguageRegistry *self) {
     if (self == nullptr)
         return;
-    free(LanguageRegistry_adapters(self));
+    MemoryArena_free(Language_arena(), LanguageRegistry_adapters(self));
     LanguageRegistry_setAdapters(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool LanguageRegistry_register(LanguageRegistry *self, const LanguageAdapter *adapter) {
@@ -65,9 +102,9 @@ bool LanguageRegistry_register(LanguageRegistry *self, const LanguageAdapter *ad
         THROW("LanguageRegistry: rejected invalid adapter");
         return false;
     }
-    const char *id = LanguageAdapter_getLanguageId(adapter);
+    string id = LanguageAdapter_getLanguageId(adapter);
     for (bytes index = 0u; index < LanguageRegistry_count(self); ++index) {
-        if (strcmp(LanguageAdapter_getLanguageId(LanguageRegistry_adapters(self)[index]), id) == 0) {
+        if (string_equals(LanguageAdapter_getLanguageId(LanguageRegistry_adapters(self)[index]), id)) {
             THROW("LanguageRegistry: duplicate language id");
             return false;
         }
@@ -84,8 +121,8 @@ bool LanguageRegistry_register(LanguageRegistry *self, const LanguageAdapter *ad
             }
             return false;
         }
-        const LanguageAdapter **grown = realloc(LanguageRegistry_adapters(self),
-                                                 capacity * sizeof(LanguageAdapter*));
+        const LanguageAdapter **grown = MemoryArena_realloc(Language_arena(), LanguageRegistry_adapters(self),
+                                                             capacity * sizeof(LanguageAdapter*));
         if (grown == nullptr) {
             if (LanguageRegistry_exhaustionCount(self) != UINT64_MAX)
                 LanguageRegistry_setExhaustionCount(self, LanguageRegistry_exhaustionCount(self) + 1u);
@@ -105,11 +142,11 @@ bool LanguageRegistry_register(LanguageRegistry *self, const LanguageAdapter *ad
 }
 
 const LanguageAdapter *LanguageRegistry_find(const LanguageRegistry *self,
-                                             const char *languageId) {
+                                             string languageId) {
     if (self == nullptr || languageId == nullptr)
         return nullptr;
     for (bytes index = 0u; index < LanguageRegistry_count(self); ++index)
-        if (strcmp(LanguageAdapter_getLanguageId(LanguageRegistry_adapters(self)[index]), languageId) == 0)
+        if (string_equals(LanguageAdapter_getLanguageId(LanguageRegistry_adapters(self)[index]), languageId))
             return LanguageRegistry_adapters(self)[index];
     return nullptr;
 }

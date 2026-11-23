@@ -11,7 +11,7 @@ LanguageRegistry *LanguageRegistry_zero();
 fn LanguageRegistry_free(LanguageRegistry *self);
 bool LanguageRegistry_register(LanguageRegistry *self, const LanguageAdapter *adapter);
 const LanguageAdapter *LanguageRegistry_find(const LanguageRegistry *self,
-                                              const char *languageId);
+                                              string languageId);
 bytes LanguageRegistry_getCount(const LanguageRegistry *self);
 u64 LanguageRegistry_getExhaustionCount(const LanguageRegistry *self);
 

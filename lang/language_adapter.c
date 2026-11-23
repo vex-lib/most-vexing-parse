@@ -14,14 +14,30 @@
  * CONTRACT: callbacks are called only after complete table validation; a
  * missing session or callback is rejected and produces a zero span. */
 
+typedef any (*LanguageAdapterOpenFn)(u32 documentId, string source, bytes length);
+typedef LanguageLexResult (*LanguageAdapterNextFn)(any session);
+typedef fn (*LanguageAdapterCloseFn)(any session);
+
 ;;GETTER
-static inline const char *LanguageAdapter_languageId(const LanguageAdapter *self) { return (*self).languageId; }
+static inline string LanguageAdapter_languageId(const LanguageAdapter *self)
+{
+    return (*self).languageId;
+}
 ;;GETTER
-static inline LanguageAdapterOpenFn LanguageAdapter_openFn(const LanguageAdapter *self) { return (*self).open; }
+static inline LanguageAdapterOpenFn LanguageAdapter_openFn(const LanguageAdapter *self)
+{
+    return (*self).open;
+}
 ;;GETTER
-static inline LanguageAdapterNextFn LanguageAdapter_nextFn(const LanguageAdapter *self) { return (*self).next; }
+static inline LanguageAdapterNextFn LanguageAdapter_nextFn(const LanguageAdapter *self)
+{
+    return (*self).next;
+}
 ;;GETTER
-static inline LanguageAdapterCloseFn LanguageAdapter_closeFn(const LanguageAdapter *self) { return (*self).close; }
+static inline LanguageAdapterCloseFn LanguageAdapter_closeFn(const LanguageAdapter *self)
+{
+    return (*self).close;
+}
 
 bool LanguageAdapter_isValid(const LanguageAdapter *self) {
     return self != nullptr && LanguageAdapter_languageId(self) != nullptr
@@ -30,12 +46,12 @@ bool LanguageAdapter_isValid(const LanguageAdapter *self) {
 }
 
 ;;GETTER
-const char *LanguageAdapter_getLanguageId(const LanguageAdapter *self) {
+string LanguageAdapter_getLanguageId(const LanguageAdapter *self) {
     return LanguageAdapter_isValid(self) ? LanguageAdapter_languageId(self) : nullptr;
 }
 
 any LanguageAdapter_open(const LanguageAdapter *self, u32 documentId,
-                           const char *source, bytes length) {
+                           string source, bytes length) {
     if (!LanguageAdapter_isValid(self) || documentId == 0u
         || (source == nullptr && length != 0u)) {
         THROW("language adapter rejected invalid open request");

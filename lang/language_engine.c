@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "lang/language_engine.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include <string.h>
 
 ;;DEFINITION
 /** LanguageEngine is the small host-facing lexer coordinator. A host selects
@@ -25,40 +26,74 @@ struct LanguageEngine {
 };
 
 ;;GETTER
-static inline const LanguageRegistry *LanguageEngine_registry(const LanguageEngine *self) { return (*self).registry; }
+static inline const LanguageRegistry *LanguageEngine_registry(const LanguageEngine *self)
+{
+    return (*self).registry;
+}
 ;;SETTER
-static inline fn LanguageEngine_setRegistry(LanguageEngine *self, const LanguageRegistry *v) { (*self).registry = v; }
+static inline fn LanguageEngine_setRegistry(LanguageEngine *self, const LanguageRegistry *v)
+{
+    (*self).registry = v;
+}
 ;;GETTER
-static inline const LanguageAdapter *LanguageEngine_adapter(const LanguageEngine *self) { return (*self).adapter; }
+static inline const LanguageAdapter *LanguageEngine_adapter(const LanguageEngine *self)
+{
+    return (*self).adapter;
+}
 ;;SETTER
-static inline fn LanguageEngine_setAdapter(LanguageEngine *self, const LanguageAdapter *v) { (*self).adapter = v; }
+static inline fn LanguageEngine_setAdapter(LanguageEngine *self, const LanguageAdapter *v)
+{
+    (*self).adapter = v;
+}
 ;;GETTER
-static inline any LanguageEngine_session(const LanguageEngine *self) { return (*self).session; }
+static inline any LanguageEngine_session(const LanguageEngine *self)
+{
+    return (*self).session;
+}
 ;;SETTER
-static inline fn LanguageEngine_setSession(LanguageEngine *self, any v) { (*self).session = v; }
+static inline fn LanguageEngine_setSession(LanguageEngine *self, any v)
+{
+    (*self).session = v;
+}
 ;;GETTER
-static inline TextSnapshot *LanguageEngine_snapshot(const LanguageEngine *self) { return (*self).snapshot; }
+static inline TextSnapshot *LanguageEngine_snapshot(const LanguageEngine *self)
+{
+    return (*self).snapshot;
+}
 ;;SETTER
-static inline fn LanguageEngine_setSnapshot(LanguageEngine *self, TextSnapshot *v) { (*self).snapshot = v; }
+static inline fn LanguageEngine_setSnapshot(LanguageEngine *self, TextSnapshot *v)
+{
+    (*self).snapshot = v;
+}
 ;;GETTER
-static inline u64 LanguageEngine_compilationContextId(const LanguageEngine *self) { return (*self).compilationContextId; }
+static inline u64 LanguageEngine_compilationContextId(const LanguageEngine *self)
+{
+    return (*self).compilationContextId;
+}
 ;;SETTER
-static inline fn LanguageEngine_setCompilationContextId(LanguageEngine *self, u64 v) { (*self).compilationContextId = v; }
+static inline fn LanguageEngine_setCompilationContextId(LanguageEngine *self, u64 v)
+{
+    (*self).compilationContextId = v;
+}
 
 LanguageEngine *LanguageEngine_1(const LanguageRegistry *registry) {
     if (registry == nullptr) {
         THROW("LanguageEngine: rejected null registry");
         return nullptr;
     }
-    LanguageEngine *self = calloc(1u, sizeof *self);
+    LanguageEngine *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("LanguageEngine: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     LanguageEngine_setRegistry(self, registry);
     return self;
 }
-LanguageEngine *LanguageEngine_zero() { return nullptr; }
+LanguageEngine *LanguageEngine_zero()
+{
+    return nullptr;
+}
 fn LanguageEngine_close(LanguageEngine *self) {
     if (self != nullptr && LanguageEngine_session(self) != nullptr) {
         LanguageAdapter_close(LanguageEngine_adapter(self), LanguageEngine_session(self));
@@ -72,10 +107,10 @@ fn LanguageEngine_close(LanguageEngine *self) {
 fn LanguageEngine_free(LanguageEngine *self) {
     if (self != nullptr) {
         LanguageEngine_close(self);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
-bool LanguageEngine_open(LanguageEngine *self, const char *languageId,
+bool LanguageEngine_open(LanguageEngine *self, string languageId,
                          u64 compilationContextId, TextSnapshot *snapshot) {
     if (self == nullptr || languageId == nullptr || snapshot == nullptr
         || compilationContextId == 0u
@@ -114,7 +149,7 @@ LanguageLexResult LanguageEngine_next(LanguageEngine *self) {
     return LanguageLexResult_withContext(result, TextSnapshot_getRevision(LanguageEngine_snapshot(self)),
                                          LanguageEngine_compilationContextId(self));
 }
-const char *LanguageEngine_getLanguageId(const LanguageEngine *self) {
+string LanguageEngine_getLanguageId(const LanguageEngine *self) {
     return self == nullptr || LanguageEngine_adapter(self) == nullptr ? nullptr
         : LanguageAdapter_getLanguageId(LanguageEngine_adapter(self));
 }
