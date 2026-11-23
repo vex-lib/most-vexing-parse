@@ -34,7 +34,7 @@
  *     u64 id;                    // stable identity within an index epoch
  *     u64 scopeId;               // declaring scope; policy owned elsewhere
  *     SymbolKind kind;                // function/class/variable/macro/etc.
- *     const char *name;               // borrowed spelling; never freed here
+ *     string name;               // borrowed spelling; never freed here
  *     SourceRange declarationRange;   // where the declaration is written
  *   }
  *
@@ -54,7 +54,7 @@
  *   Symbol Symbol_1(u64 id)
  *     Construct an identity-only symbol; all other fields remain zero/null.
  *   Symbol Symbol_5(u64 id, u64 scopeId, SymbolKind kind,
- *                   const char *name, SourceRange declarationRange)
+ *                   string name, SourceRange declarationRange)
  *     Construct the complete record without validating or copying borrowed data.
  *   Symbol Symbol_zero()
  *     Return the empty symbol identity.
@@ -64,7 +64,7 @@
  *   fn Symbol_setId(Symbol *self, u64 value)
  *   fn Symbol_setScopeId(Symbol *self, u64 value)
  *   fn Symbol_setKind(Symbol *self, SymbolKind value)
- *   fn Symbol_setName(Symbol *self, const char *value)
+ *   fn Symbol_setName(Symbol *self, string value)
  *   fn Symbol_setDeclarationRange(Symbol *self, SourceRange value)
  *     Replace only the selected value. Name storage remains borrowed; callers
  *     must keep it alive while the Symbol is consumed.
@@ -73,7 +73,7 @@
  *   u64 Symbol_getId(const Symbol *self)
  *   u64 Symbol_getScopeId(const Symbol *self)
  *   SymbolKind Symbol_getKind(const Symbol *self)
- *   const char *Symbol_getName(const Symbol *self)
+ *   string Symbol_getName(const Symbol *self)
  *   SourceRange Symbol_getDeclarationRange(const Symbol *self)
  *     Return the selected field; null self returns its safe default.
  *
@@ -83,24 +83,68 @@
  * no allocations. Null setters do nothing.
  * ============================================================================
  */
-Symbol Symbol_0() { return (Symbol) {0}; }
-Symbol Symbol_1(u64 id) { return (Symbol) {.id = id}; }
-Symbol Symbol_5(u64 id, u64 scopeId, SymbolKind kind, const char *name, SourceRange declarationRange) {
+Symbol Symbol_0()
+{
+    return (Symbol) {0};
+}
+Symbol Symbol_1(u64 id)
+{
+    return (Symbol) {.id = id};
+}
+Symbol Symbol_5(u64 id, u64 scopeId, SymbolKind kind, string name, SourceRange declarationRange) {
     return (Symbol) {.id = id, .scopeId = scopeId, .kind = kind, .name = name, .declarationRange = declarationRange};
 }
-Symbol Symbol_zero() { return Symbol_0(); }
+Symbol Symbol_zero()
+{
+    return Symbol_0();
+}
 ;;GETTER
-u64 Symbol_getId(const Symbol *self) { return self == nullptr ? 0 : (*self).id; }
-fn Symbol_setId(Symbol *self, u64 value) { if (self != nullptr) (*self).id = value; }
+u64 Symbol_getId(const Symbol *self)
+{
+    return self == nullptr ? 0 : (*self).id;
+}
+fn Symbol_setId(Symbol *self, u64 value)
+{
+    if (self != nullptr)
+        (*self).id = value;
+}
 ;;GETTER
-u64 Symbol_getScopeId(const Symbol *self) { return self == nullptr ? 0 : (*self).scopeId; }
-fn Symbol_setScopeId(Symbol *self, u64 value) { if (self != nullptr) (*self).scopeId = value; }
+u64 Symbol_getScopeId(const Symbol *self)
+{
+    return self == nullptr ? 0 : (*self).scopeId;
+}
+fn Symbol_setScopeId(Symbol *self, u64 value)
+{
+    if (self != nullptr)
+        (*self).scopeId = value;
+}
 ;;GETTER
-SymbolKind Symbol_getKind(const Symbol *self) { return self == nullptr ? SYMBOL_KIND_UNKNOWN : (*self).kind; }
-fn Symbol_setKind(Symbol *self, SymbolKind value) { if (self != nullptr) (*self).kind = value; }
+SymbolKind Symbol_getKind(const Symbol *self)
+{
+    return self == nullptr ? SYMBOL_KIND_UNKNOWN : (*self).kind;
+}
+fn Symbol_setKind(Symbol *self, SymbolKind value)
+{
+    if (self != nullptr)
+        (*self).kind = value;
+}
 ;;GETTER
-const char *Symbol_getName(const Symbol *self) { return self == nullptr ? nullptr : (*self).name; }
-fn Symbol_setName(Symbol *self, const char *value) { if (self != nullptr) (*self).name = value; }
+string Symbol_getName(const Symbol *self)
+{
+    return self == nullptr ? nullptr : (*self).name;
+}
+fn Symbol_setName(Symbol *self, string value)
+{
+    if (self != nullptr)
+        (*self).name = value;
+}
 ;;GETTER
-SourceRange Symbol_getDeclarationRange(const Symbol *self) { return self == nullptr ? SourceRange_zero() : (*self).declarationRange; }
-fn Symbol_setDeclarationRange(Symbol *self, SourceRange value) { if (self != nullptr) (*self).declarationRange = value; }
+SourceRange Symbol_getDeclarationRange(const Symbol *self)
+{
+    return self == nullptr ? SourceRange_zero() : (*self).declarationRange;
+}
+fn Symbol_setDeclarationRange(Symbol *self, SourceRange value)
+{
+    if (self != nullptr)
+        (*self).declarationRange = value;
+}
