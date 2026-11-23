@@ -4,6 +4,7 @@
  */
 
 #include "vex.h"
+#include "re/primitive/vex-string.h"
 #include "token/token.h"
 #include <assert.h>
 #include "analysis/diagnostic.h"
@@ -67,8 +68,8 @@ static i32 suite_diagnostic() {
                                         DIAGNOSTIC_SEVERITY_WARNING,
                                         DIAGNOSTIC_CODE_UNNECESSARY_SEMICOLON,
                                         BoundedText("unnecessary semicolon"));
-    assert(strcmp(DiagnosticSeverity_name(diagnostic.severity), "warning") == 0);
-    assert(strcmp(DiagnosticCode_name(diagnostic.code), "unnecessary-semicolon") == 0);
+    assert(string_equals(DiagnosticSeverity_name(diagnostic.severity), "warning"));
+    assert(string_equals(DiagnosticCode_name(diagnostic.code), "unnecessary-semicolon"));
     assert(Diagnostic_toString(&diagnostic).length > 0u);
     assert(Diagnostic_toString(nullptr).length == 7u);
     return 0;
@@ -77,10 +78,10 @@ static i32 suite_diagnostic() {
 /** Suite: syntax_span (from analysis/syntax_span_test.c). */
 static i32 suite_syntax_span() {
     SyntaxSpan span = SyntaxSpan(SourceRange(1u, 2u, 3u), SYNTAX_ROLE_DEREFERENCE, nullptr);
-    assert(strcmp(SyntaxSpan_resolvedStyleKey(&span), "operator.deref") == 0);
+    assert(string_equals(SyntaxSpan_resolvedStyleKey(&span), "operator.deref"));
     SyntaxSpan cspan = SyntaxSpan(SourceRange(1u, 2u, 3u), SYNTAX_ROLE_DEREFERENCE, "c.pointer");
-    assert(strcmp(SyntaxSpan_resolvedStyleKey(&cspan), "c.pointer") == 0);
-    assert(strcmp(SyntaxSpan_resolvedStyleKey(nullptr), "text") == 0);
+    assert(string_equals(SyntaxSpan_resolvedStyleKey(&cspan), "c.pointer"));
+    assert(string_equals(SyntaxSpan_resolvedStyleKey(nullptr), "text"));
     return 0;
 }
 
@@ -135,7 +136,7 @@ static i32 suite_text_style() {
 
 /** Suite: line_index (from document/line_index_test.c). */
 static i32 suite_line_index() {
-    const char text[] = "a😀\r\nβ";
+    const utf8 text[] = "a😀\r\nβ";
     TextSnapshot *snapshot = TextSnapshot(31u, 4u, text, sizeof text - 1u);
     assert(snapshot != nullptr);
     LineIndex *index = LineIndex_1(snapshot);
@@ -196,13 +197,13 @@ static i32 suite_text_document() {
     assert(old != nullptr && TextSnapshot_getReferenceCount(old) == 2u);
     assert(TextDocument_update(document, "newer", 5u));
     assert(TextDocument_getRevision(document) == 2u);
-    assert(strcmp(TextSnapshot_getBytes(old), "old") == 0);
+    assert(string_equals(TextSnapshot_getBytes(old), "old"));
     TextSnapshot *current = TextDocument_snapshot(document);
     assert(TextSnapshot_getRevision(current) == 2u);
-    assert(strcmp(TextSnapshot_getBytes(current), "newer") == 0);
+    assert(string_equals(TextSnapshot_getBytes(current), "newer"));
     assert(!TextDocument_update(document, nullptr, 1u));
     assert(TextDocument_getRevision(document) == 2u);
-    assert(strcmp(TextSnapshot_getBytes(current), "newer") == 0);
+    assert(string_equals(TextSnapshot_getBytes(current), "newer"));
     assert(TextDocument_update(document, nullptr, 0u));
     assert(TextDocument_getRevision(document) == 3u);
     TextSnapshot *empty = TextDocument_snapshot(document);
@@ -216,7 +217,7 @@ static i32 suite_text_document() {
 
 /** Suite: text_snapshot (from document/text_snapshot_test.c). */
 static i32 suite_text_snapshot() {
-    char source[] = {'a', '\0', 'b'};
+    utf8 source[] = {'a', '\0', 'b'};
     TextSnapshot *snapshot = TextSnapshot(8u, 2u, source, sizeof source);
     assert(snapshot != nullptr);
     assert(TextSnapshot_getDocumentId(snapshot) == 8u);
@@ -236,13 +237,13 @@ static i32 suite_text_snapshot() {
 
 /** Suite: build_target (from project/build_target_test.c). */
 static i32 suite_build_target() {
-    char name[] = "app";
+    utf8 name[] = "app";
     BuildTarget *target = BuildTarget_3(4u, name, "c23");
     assert(target != nullptr);
     name[0] = 'X';
     assert(BuildTarget_getId(target) == 4u);
-    assert(strcmp(BuildTarget_getName(target), "app") == 0);
-    assert(strcmp(BuildTarget_getLanguageId(target), "c23") == 0);
+    assert(string_equals(BuildTarget_getName(target), "app"));
+    assert(string_equals(BuildTarget_getLanguageId(target), "c23"));
     assert(BuildTarget_addSourceFile(target, 2u));
     assert(BuildTarget_addSourceFile(target, 9u));
     assert(!BuildTarget_addSourceFile(target, 2u));
@@ -255,7 +256,7 @@ static i32 suite_build_target() {
     assert(BuildTarget_addCompilerOption(target, "-std=c23"));
     assert(BuildTarget_addCompilerOption(target, "-Iinclude"));
     assert(BuildTarget_getCompilerOptionCount(target) == 2u);
-    assert(strcmp(BuildTarget_getCompilerOptionAt(target, 0u), "-std=c23") == 0);
+    assert(string_equals(BuildTarget_getCompilerOptionAt(target, 0u), "-std=c23"));
     assert(BuildTarget_getCompilerOptionAt(target, 2u) == nullptr);
     assert(!BuildTarget_addCompilerOption(target, ""));
     assert(BuildTarget_getCompilerOptionCount(target) == 2u);
@@ -268,7 +269,7 @@ static i32 suite_language_project() {
     LanguageProject *project = LanguageProject_2(90u, "/work/sample");
     assert(project != nullptr);
     assert(LanguageProject_getId(project) == 90u);
-    assert(strcmp(LanguageProject_getRootPath(project), "/work/sample") == 0);
+    assert(string_equals(LanguageProject_getRootPath(project), "/work/sample"));
     assert(LanguageProject_getFileCount(project) == 0u);
 
     const ProjectFile *source = LanguageProject_addFile(
@@ -293,7 +294,7 @@ static i32 suite_language_project() {
     ProjectConfiguration *configuration = LanguageProject_getConfiguration(project);
     assert(configuration != nullptr);
     assert(ProjectConfiguration_setDetectedLanguage(configuration, "c23"));
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c23") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c23"));
     BuildTarget *app = LanguageProject_addTarget(project, "app", "c23");
     BuildTarget *library = LanguageProject_addTarget(project, "library", "c23");
     assert(app != nullptr && library != nullptr);
@@ -324,17 +325,17 @@ static i32 suite_project_configuration() {
     assert(ProjectConfiguration_getLanguageId(configuration) == nullptr);
     assert(ProjectConfiguration_getLanguageOrigin(configuration) == CONFIGURATION_ORIGIN_NONE);
     assert(ProjectConfiguration_setDetectedLanguage(configuration, "c99"));
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c99") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c99"));
     assert(ProjectConfiguration_getLanguageOrigin(configuration) == CONFIGURATION_ORIGIN_DETECTED);
     assert(ProjectConfiguration_setUserLanguage(configuration, "c23"));
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c23") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c23"));
     assert(ProjectConfiguration_getLanguageOrigin(configuration) == CONFIGURATION_ORIGIN_USER);
     assert(ProjectConfiguration_setDetectedLanguage(configuration, "c11"));
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c23") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c23"));
     assert(!ProjectConfiguration_setUserLanguage(configuration, ""));
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c23") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c23"));
     ProjectConfiguration_clearUserLanguage(configuration);
-    assert(strcmp(ProjectConfiguration_getLanguageId(configuration), "c11") == 0);
+    assert(string_equals(ProjectConfiguration_getLanguageId(configuration), "c11"));
     assert(ProjectConfiguration_getLanguageOrigin(configuration) == CONFIGURATION_ORIGIN_DETECTED);
     ProjectConfiguration_free(configuration);
     return 0;
@@ -345,9 +346,9 @@ static i32 suite_project_file() {
     ProjectFile *file = ProjectFile_4(5u, "src/main.c", PROJECT_FILE_KIND_TEXT, "c23");
     assert(file != nullptr);
     assert(ProjectFile_getId(file) == 5u);
-    assert(strcmp(ProjectFile_getRelativePath(file), "src/main.c") == 0);
+    assert(string_equals(ProjectFile_getRelativePath(file), "src/main.c"));
     assert(ProjectFile_getKind(file) == PROJECT_FILE_KIND_TEXT);
-    assert(strcmp(ProjectFile_getLanguageId(file), "c23") == 0);
+    assert(string_equals(ProjectFile_getLanguageId(file), "c23"));
     assert(ProjectFile_getAnalysisStatus(file) == PROJECT_FILE_ANALYSIS_PENDING);
     assert(ProjectFile_setAnalysisStatus(file, PROJECT_FILE_ANALYSIS_CURRENT));
     assert(ProjectFile_getAnalysisStatus(file) == PROJECT_FILE_ANALYSIS_CURRENT);
@@ -367,7 +368,7 @@ static i32 suite_project_file() {
 static i32 suite_language_adapter() {
     const LanguageAdapter *adapter = C23Adapter_adapter();
     assert(LanguageAdapter_isValid(adapter));
-    assert(strcmp(LanguageAdapter_getLanguageId(adapter), "c23") == 0);
+    assert(string_equals(LanguageAdapter_getLanguageId(adapter), "c23"));
     LanguageAdapter invalid = {0};
     assert(!LanguageAdapter_isValid(&invalid));
     assert(LanguageAdapter_getLanguageId(&invalid) == nullptr);
@@ -376,7 +377,7 @@ static i32 suite_language_adapter() {
 
 /** Suite: language_engine (from lang/language_engine_test.c). */
 static i32 suite_language_engine() {
-    char source[] = "nullptr x";
+    utf8 source[] = "nullptr x";
 
     TextSnapshot *snapshot = TextSnapshot(3u, 17u, source, sizeof source - 1u);
 
@@ -426,7 +427,7 @@ static i32 suite_language_engine() {
 
     TextSnapshot_free(other);
 
-    assert(strcmp(LanguageEngine_getLanguageId(engine), "c23") == 0);
+    assert(string_equals(LanguageEngine_getLanguageId(engine), "c23"));
 
     assert(LanguageEngine_getDocumentId(engine) == 3u);
 
@@ -514,7 +515,7 @@ static i32 suite_language_registry() {
     registry = LanguageRegistry_0();
     assert(registry != nullptr);
     LanguageAdapter copies[32];
-    char ids[32][8];
+    utf8 ids[32][8];
     for (bytes index = 0u; index < 32u; ++index) {
         copies[index] = *adapter;
         (discard) snprintf(ids[index], sizeof ids[index], "lang%zu", index);
@@ -532,7 +533,7 @@ static i32 suite_language_registry() {
 
 /** Suite: c23_adapter (from adapters/c23/c23_adapter_test.c). */
 static i32 suite_c23_adapter() {
-    const char source[] = "nullptr typeof_unqual int value;";
+    const utf8 source[] = "nullptr typeof_unqual int value;";
 
     TextSnapshot *snapshot = TextSnapshot(42u, 6u, source, sizeof source - 1u);
 
@@ -546,7 +547,7 @@ static i32 suite_c23_adapter() {
 
     assert(LanguageAdapter_isValid(adapter));
 
-    assert(strcmp(LanguageAdapter_getLanguageId(adapter), "c23") == 0);
+    assert(string_equals(LanguageAdapter_getLanguageId(adapter), "c23"));
 
     assert(LanguageRegistry_register(registry, adapter));
 
@@ -562,7 +563,7 @@ static i32 suite_c23_adapter() {
 
     TextSnapshot_free(snapshot);
 
-    assert(strcmp(LanguageEngine_getLanguageId(engine), "c23") == 0);
+    assert(string_equals(LanguageEngine_getLanguageId(engine), "c23"));
 
     LanguageLexResult token = LanguageEngine_next(engine);
 
@@ -592,7 +593,7 @@ static i32 suite_c23_adapter() {
 
     TextSnapshot_free(other);
 
-    assert(strcmp(LanguageEngine_getLanguageId(engine), "c23") == 0);
+    assert(string_equals(LanguageEngine_getLanguageId(engine), "c23"));
 
     token = LanguageEngine_next(engine);
 
@@ -661,7 +662,7 @@ static i32 suite_diff_adapter() {
     assert(!DiffAdapter_classifyLine(&inHunk, 0, 0, "+x", 2, &token));
     assert(!DiffAdapter_classifyLine(&inHunk, 3, 0, "+x", 0, &token));
     assert(!DiffAdapter_classifyLine(&inHunk, 3, 0, "\r", 1, &token));
-    const char embeddedNul[] = {'+', '\0', 'x'};
+    const utf8 embeddedNul[] = {'+', '\0', 'x'};
     assert(!DiffAdapter_classifyLine(&inHunk, 3, 0, embeddedNul, sizeof(embeddedNul), &token));
     assert(Token_getKind(&token) == Token_getKind(&before));
     assert(!inHunk);
@@ -678,14 +679,14 @@ static i32 suite_diff_adapter() {
 /** Suite: c23_highlights (from adapters/c/c23_highlights_test.c). */
 
 
-static SyntaxRole roleOf(C23Highlights *highlights, const char *source, const char *needle) {
-    const char *found = strstr(source, needle);
+static SyntaxRole roleOf(C23Highlights *highlights, string source, string needle) {
+    string found = string_find(source, needle);
     assert(found != nullptr);
     return C23Highlights_roleAt(highlights, (bytes) (found - source));
 }
 
 static fn testClassification() {
-    const char source[] =
+    const utf8 source[] =
         "#include <stdio.h>\n"
         "#include \"annotation/debug.h\"\n"
         "#define STR(x) #x\n"
@@ -696,7 +697,7 @@ static fn testClassification() {
         "Console_log(message);\n"
         "value.field = 1;\n"
         "int lower = left < right;\n";
-    char original[sizeof source];
+    utf8 original[sizeof source];
     memcpy(original, source, sizeof source);
     bytes length = sizeof source - 1u;
     C23Highlights *highlights = C23Highlights(1u, source, length);
@@ -710,12 +711,12 @@ static fn testClassification() {
     assert(roleOf(highlights, source, "<stdio.h>") == SYNTAX_ROLE_STRING);
     assert(roleOf(highlights, source, "stdio") == SYNTAX_ROLE_STRING);
     assert(roleOf(highlights, source, "annotation/debug.h") == SYNTAX_ROLE_STRING);
-    const char *headerClose = strstr(source, "h>");
+    string headerClose = string_find(source, "h>");
     assert(headerClose != nullptr);
     assert(C23Highlights_roleAt(highlights, (bytes) (headerClose - source))
            == SYNTAX_ROLE_STRING);
     assert(roleOf(highlights, source, "< right") == SYNTAX_ROLE_OPERATOR);
-    const char *stringize = strstr(source, "#x");
+    string stringize = string_find(source, "#x");
     assert(stringize != nullptr);
     assert(C23Highlights_roleAt(highlights, (bytes) (stringize - source))
            == SYNTAX_ROLE_PUNCTUATION);
@@ -753,9 +754,9 @@ static fn testClassification() {
     assert(C23Highlights_getRole(highlights, SIZE_MAX) == SYNTAX_ROLE_NONE);
     assert(C23Highlights_roleAt(highlights, SIZE_MAX) == SYNTAX_ROLE_NONE);
     BoundedText projection = C23Highlights_toString(highlights);
-    assert(strstr(projection.text, "document=1") != nullptr);
+    assert(string_contains(projection.text, "document=1"));
     projection = C23Highlights_toStringStruct(highlights);
-    assert(strstr(projection.text, "capacity=") != nullptr);
+    assert(string_contains(projection.text, "capacity="));
     C23Highlights_free(highlights);
 }
 
@@ -770,9 +771,9 @@ static fn testAdmission() {
     assert(C23Highlights(1u, nullptr, 1u) == nullptr);
     C23Highlights_free(nullptr);
     BoundedText projection = C23Highlights_toString(nullptr);
-    assert(strcmp(projection.text, "nullptr") == 0);
+    assert(string_equals(projection.text, "nullptr"));
     projection = C23Highlights_toStringStruct(nullptr);
-    assert(strcmp(projection.text, "nullptr") == 0);
+    assert(string_equals(projection.text, "nullptr"));
     assert(C23Highlights_getCount(nullptr) == 0u);
     assert(C23Highlights_getDocumentId(nullptr) == 0u);
     assert(C23Highlights_roleAt(nullptr, 0u) == SYNTAX_ROLE_NONE);
@@ -786,10 +787,10 @@ static i32 suite_c23_highlights() {
 
 /** Suite: c23_inlay_hints (from adapters/c/c23_inlay_hints_test.c). */
 static i32 suite_c23_inlay_hints() {
-    const char source[] =
+    const utf8 source[] =
         "int add(int left, int right);\n"
         "int main(void) { return add(1, add(2, 3)); }\n";
-    char original[sizeof source];
+    utf8 original[sizeof source];
     memcpy(original, source, sizeof source);
 
     C23InlayHints *hints = C23InlayHints(77u, source, sizeof source - 1u);
@@ -797,43 +798,43 @@ static i32 suite_c23_inlay_hints() {
     assert(C23InlayHints_getDocumentId(hints) == 77u);
     assert(C23InlayHints_getCount(hints) == 4u);
     BoundedText valueProjection = C23InlayHints_toString(hints);
-    assert(strstr(valueProjection.text, "document=77") != nullptr);
+    assert(string_contains(valueProjection.text, "document=77"));
     BoundedText structProjection = C23InlayHints_toStringStruct(hints);
-    assert(strstr(structProjection.text, "labelByteCount=") != nullptr);
+    assert(string_contains(structProjection.text, "labelByteCount="));
     assert(structProjection.truncated);
-    const char *first = strstr(source, "add(1") + strlen("add(");
-    const char *outerSecond = strstr(source, "add(2");
-    const char *nestedFirst = outerSecond + strlen("add(");
-    const char *nestedSecond = strstr(source, "2, 3") + strlen("2, ");
+    string first = string_find(source, "add(1") + strlen("add(");
+    string outerSecond = string_find(source, "add(2");
+    string nestedFirst = outerSecond + strlen("add(");
+    string nestedSecond = string_find(source, "2, 3") + strlen("2, ");
     assert(C23InlayHints_getOffset(hints, 0u) == (bytes) (first - source));
     assert(C23InlayHints_getOffset(hints, 1u) == (bytes) (outerSecond - source));
     assert(C23InlayHints_getOffset(hints, 2u) == (bytes) (nestedFirst - source));
     assert(C23InlayHints_getOffset(hints, 3u) == (bytes) (nestedSecond - source));
-    assert(strcmp(C23InlayHints_getLabel(hints, 0u), "left:") == 0);
-    assert(strcmp(C23InlayHints_getLabel(hints, 1u), "right:") == 0);
-    assert(strcmp(C23InlayHints_getLabel(hints, 2u), "left:") == 0);
+    assert(string_equals(C23InlayHints_getLabel(hints, 0u), "left:"));
+    assert(string_equals(C23InlayHints_getLabel(hints, 1u), "right:"));
+    assert(string_equals(C23InlayHints_getLabel(hints, 2u), "left:"));
     assert(C23InlayHints_getLabelLength(hints, 3u) == 6u);
-    assert(strcmp(C23InlayHints_getLabel(hints, 3u), "right:") == 0);
+    assert(string_equals(C23InlayHints_getLabel(hints, 3u), "right:"));
     assert(C23InlayHints_getOffset(hints, 4u) == 0u);
     assert(C23InlayHints_getLabel(hints, 4u) == nullptr);
     assert(C23InlayHints_getLabelLength(hints, 4u) == 0u);
     assert(memcmp(source, original, sizeof source) == 0);
     C23InlayHints_free(hints);
 
-    const char duplicateDeclaration[] =
+    const utf8 duplicateDeclaration[] =
         "int f(int a);\nint f(int a) { return a; }\nint g(void) { return f(1); }";
     hints = C23InlayHints(81u, duplicateDeclaration, strlen(duplicateDeclaration));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 1u);
-    const char *definitionParameter = strstr(duplicateDeclaration, "int f(int a) {")
+    string definitionParameter = string_find(duplicateDeclaration, "int f(int a) {")
         + strlen("int f(int ");
-    const char *callArgument = strstr(duplicateDeclaration, "f(1)") + strlen("f(");
+    string callArgument = string_find(duplicateDeclaration, "f(1)") + strlen("f(");
     assert(C23InlayHints_getOffset(hints, 0u) == (bytes) (callArgument - duplicateDeclaration));
     assert(C23InlayHints_getOffset(hints, 0u) != (bytes) (definitionParameter - duplicateDeclaration));
-    assert(strcmp(C23InlayHints_getLabel(hints, 0u), "a:") == 0);
+    assert(string_equals(C23InlayHints_getLabel(hints, 0u), "a:"));
     C23InlayHints_free(hints);
 
-    const char unsupportedDeclarators[][96] = {
+    const utf8 unsupportedDeclarators[][96] = {
         "int f(int a[N]); int g(void) { return f(1); }",
         "int f(void (*cb)(bytes)); int g(void) { return f(0); }",
         "int f(struct Foo); int g(void) { return f(0); }",
@@ -847,28 +848,28 @@ static i32 suite_c23_inlay_hints() {
         C23InlayHints_free(hints);
     }
 
-    const char memberCall[] = "int f(int a); int g(struct S *s) { return s->f(1); }";
+    const utf8 memberCall[] = "int f(int a); int g(struct S *s) { return s->f(1); }";
     hints = C23InlayHints(86u, memberCall, strlen(memberCall));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char expressionCall[] = "int g(void) { f(a + b.sh); f(1); return 0; }";
+    const utf8 expressionCall[] = "int g(void) { f(a + b.sh); f(1); return 0; }";
     hints = C23InlayHints(90u, expressionCall, strlen(expressionCall));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char unsupportedDefinition[] =
+    const utf8 unsupportedDefinition[] =
         "int f(int a); int f(int a[3]) { return a[0]; } int g(void) { return f(1); }";
     hints = C23InlayHints(91u, unsupportedDefinition, strlen(unsupportedDefinition));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 1u);
-    const char *validCall = strstr(unsupportedDefinition, "f(1)") + strlen("f(");
+    string validCall = string_find(unsupportedDefinition, "f(1)") + strlen("f(");
     assert(C23InlayHints_getOffset(hints, 0u) == (bytes) (validCall - unsupportedDefinition));
     C23InlayHints_free(hints);
 
-    const char emptySource[] = "";
+    const utf8 emptySource[] = "";
     hints = C23InlayHints(87u, emptySource, 0u);
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
@@ -878,7 +879,7 @@ static i32 suite_c23_inlay_hints() {
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char zeroParameterCall[] = "int done(void); int run(void) { return done(); }";
+    const utf8 zeroParameterCall[] = "int done(void); int run(void) { return done(); }";
     hints = C23InlayHints(89u, zeroParameterCall, strlen(zeroParameterCall));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
@@ -895,19 +896,19 @@ static i32 suite_c23_inlay_hints() {
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char noSignature[] = "int call(void) { return unknown(1); }";
+    const utf8 noSignature[] = "int call(void) { return unknown(1); }";
     hints = C23InlayHints(78u, noSignature, strlen(noSignature));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char tooManyArguments[] = "int f(int value); int g(void) { return f(1, 2); }";
+    const utf8 tooManyArguments[] = "int f(int value); int g(void) { return f(1, 2); }";
     hints = C23InlayHints(80u, tooManyArguments, strlen(tooManyArguments));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
     C23InlayHints_free(hints);
 
-    const char wrongCount[] = "int f(int value); int g(void) { return f(); }";
+    const utf8 wrongCount[] = "int f(int value); int g(void) { return f(); }";
     hints = C23InlayHints(79u, wrongCount, strlen(wrongCount));
     assert(hints != nullptr);
     assert(C23InlayHints_getCount(hints) == 0u);
@@ -921,9 +922,9 @@ static i32 suite_c23_inlay_hints() {
     assert(C23InlayHints_getLabel(nullptr, 0u) == nullptr);
     assert(C23InlayHints_getLabelLength(nullptr, 0u) == 0u);
     valueProjection = C23InlayHints_toString(nullptr);
-    assert(strcmp(valueProjection.text, "nullptr") == 0);
+    assert(string_equals(valueProjection.text, "nullptr"));
     structProjection = C23InlayHints_toStringStruct(nullptr);
-    assert(strcmp(structProjection.text, "nullptr") == 0);
+    assert(string_equals(structProjection.text, "nullptr"));
     C23InlayHints_free(nullptr);
     return 0;
 }
@@ -971,10 +972,7 @@ static C23LexStep take(C23Lexer *lexer, SyntaxRole role, bytes start, bytes end)
     SourceRange range = span.range;
     if (step.hasSpan && (span.role != role || range.startByte != start
                          || range.endByte != end))
-        fprintf(stderr, "expected role %s [%zu,%zu), got %s [%llu,%llu)\n",
-                SyntaxRole_name(role), start, end, SyntaxRole_name(span.role),
-                (u64) range.startByte,
-                (u64) range.endByte);
+        fprint(stderr, "expected role ", SyntaxRole_name(role), " [", start, ",", end, "), got ", SyntaxRole_name(span.role), " [", (u64) range.startByte, ",", (u64) range.endByte, ")");
     assert(step.hasSpan);
     assert(span.role == role);
     assert(range.documentId == C23Lexer_getDocumentId(lexer));
@@ -989,7 +987,7 @@ static bool sourceWhitespace(u8 byte) {
         || byte == '\f' || byte == '\v';
 }
 
-static fn assertCoverage(u32 documentId, const char *source, bytes length) {
+static fn assertCoverage(u32 documentId, string source, bytes length) {
     C23Lexer *lexer = C23Lexer(documentId, source, length);
     assert(lexer != nullptr);
     bytes coveredThrough = 0u;
@@ -1014,15 +1012,15 @@ static fn assertCoverage(u32 documentId, const char *source, bytes length) {
 static i32 suite_c23_lexer() {
     _Static_assert(SYNTAX_ROLE_INVALID == 41, "existing syntax role ordinals stay stable");
     _Static_assert(SYNTAX_ROLE_IDENTIFIER == 42, "identifier is appended after existing roles");
-    assert(strcmp(SyntaxRole_name(SYNTAX_ROLE_IDENTIFIER), "identifier") == 0);
-    assert(strcmp(SyntaxRole_styleKey(SYNTAX_ROLE_IDENTIFIER), "text") == 0);
+    assert(string_equals(SyntaxRole_name(SYNTAX_ROLE_IDENTIFIER), "identifier"));
+    assert(string_equals(SyntaxRole_styleKey(SYNTAX_ROLE_IDENTIFIER), "text"));
     assert(C23Lexer_getDocumentId(nullptr) == 0u);
     assert(C23Lexer_getSource(nullptr) == nullptr);
     assert(C23Lexer_getLength(nullptr) == 0u);
     assert(C23Lexer_getOffset(nullptr) == 0u);
     assert(C23Lexer_getProfile(nullptr) == C23_LEXER_PROFILE_STRICT_C23);
     assert(C23Lexer_isDone(nullptr));
-    const char *keywords[] = {
+    string keywords[] = {
         "alignas", "alignof", "auto", "bool", "break", "case", "char", "char8_t",
         "const", "constexpr", "continue", "default", "do", "d64", "else", "enum",
         "extern", "false", "f32", "for", "goto", "if", "inline", "int", "long",
@@ -1032,7 +1030,7 @@ static i32 suite_c23_lexer() {
         "_Alignof", "_Atomic", "_BitInt", "_Bool", "_Complex", "_Decimal32", "_Decimal64",
         "_Decimal128", "_Generic", "_Imaginary", "_Noreturn", "_Static_assert", "_Thread_local"
     };
-    char keywordSource[1024] = {0};
+    utf8 keywordSource[1024] = {0};
     bytes keywordLength = 0u;
     for (bytes index = 0u; index < sizeof keywords / sizeof keywords[0]; ++index) {
         if (index != 0u)
@@ -1066,7 +1064,7 @@ static i32 suite_c23_lexer() {
     C23Lexer_free(lexer);
     assert(C23Lexer_3(0u, "x", 1u) == nullptr);
 
-    const char *source = "alignas bool true false nullptr char8_t ordinary TYPE call() [[ ]] 1e+2\n";
+    string source = "alignas bool true false nullptr char8_t ordinary TYPE call() [[ ]] 1e+2\n";
     lexer = C23Lexer(17u, source, strlen(source));
     assert(lexer != nullptr);
     take(lexer, SYNTAX_ROLE_KEYWORD, 0u, 7u);
@@ -1110,14 +1108,14 @@ static i32 suite_c23_lexer() {
     take(lexer, SYNTAX_ROLE_CHARACTER, 21u, 25u);
     C23Lexer_free(lexer);
 
-    static const char *const punctuators[] = {
+    static const string punctuators[] = {
         "%:%:", "<<=", ">>=", "...", "->", "++", "--", "&&", "||",
         "<=", ">=", "==", "!=", "*=", "/=", "%=", "+=", "-=", "<<", ">>",
         "&=", "^=", "|=", "##", "<:", ":>", "<%", "%>", "%:",
         "[", "]", "(", ")", "{", "}", ".", "&", "*", "+", "-", "~", "!", "/",
         "%", "<", ">", "^", "|", "?", ":", ";", "=", ",", "#"
     };
-    char punctuatorSource[512] = {0};
+    utf8 punctuatorSource[512] = {0};
     bytes punctuatorLength = 0u;
     bytes punctuatorOffsets[sizeof punctuators / sizeof punctuators[0]] = {0};
     for (bytes index = 0u; index < sizeof punctuators / sizeof punctuators[0]; ++index) {
@@ -1138,15 +1136,15 @@ static i32 suite_c23_lexer() {
         assert(range.startByte == punctuatorOffsets[index]);
         assert(range.endByte == punctuatorOffsets[index] + tokenLength);
         assert(memcmp(punctuatorSource + range.startByte, punctuators[index], tokenLength) == 0);
-        if (strcmp(punctuators[index], "<:") == 0 || strcmp(punctuators[index], ":>") == 0
-            || strcmp(punctuators[index], "<%") == 0 || strcmp(punctuators[index], "%>") == 0
-            || (tokenLength == 1u && strchr("()[]{}", punctuators[index][0]) != nullptr))
+        if (string_equals(punctuators[index], "<:") || string_equals(punctuators[index], ":>")
+            || string_equals(punctuators[index], "<%") || string_equals(punctuators[index], "%>")
+            || (tokenLength == 1u && (string_findChar("()[]{}", punctuators[index][0]) != SIZE_MAX)))
             assert(span.role == SYNTAX_ROLE_BRACKET);
-        else if ((tokenLength == 1u && strchr(".,:;#", punctuators[index][0]) != nullptr)
-                 || strcmp(punctuators[index], "...") == 0
-                 || strcmp(punctuators[index], "##") == 0
-                 || strcmp(punctuators[index], "%:") == 0
-                 || strcmp(punctuators[index], "%:%:") == 0)
+        else if ((tokenLength == 1u && (string_findChar(".,:;#", punctuators[index][0]) != SIZE_MAX))
+                 || string_equals(punctuators[index], "...")
+                 || string_equals(punctuators[index], "##")
+                 || string_equals(punctuators[index], "%:")
+                 || string_equals(punctuators[index], "%:%:"))
             assert(span.role == SYNTAX_ROLE_PUNCTUATION);
         else
             assert(span.role == SYNTAX_ROLE_OPERATOR);
@@ -1155,7 +1153,7 @@ static i32 suite_c23_lexer() {
     C23Lexer_free(lexer);
 
     const u8 malformed[] = {0xE1u, 0x80u, 'x', 0u, 'y'};
-    lexer = C23Lexer(18u, (const char*) malformed, sizeof malformed);
+    lexer = C23Lexer(18u, (string) malformed, sizeof malformed);
     take(lexer, SYNTAX_ROLE_INVALID, 0u, 2u);
     take(lexer, SYNTAX_ROLE_IDENTIFIER, 2u, 3u);
     take(lexer, SYNTAX_ROLE_INVALID, 3u, 4u);
@@ -1170,7 +1168,7 @@ static i32 suite_c23_lexer() {
     assert(!C23Lexer_setProfile(lexer, (C23LexerProfile) 99));
     assert(C23Lexer_getProfile(lexer) == C23_LEXER_PROFILE_STRICT_C23);
     assert(C23Lexer_setProfile(lexer, C23_LEXER_PROFILE_VEX_ANNOTATION));
-    const char *replacement = "name";
+    string replacement = "name";
     assert(C23Lexer_setSource(lexer, 26u, replacement, 4u));
     assert(C23Lexer_getProfile(lexer) == C23_LEXER_PROFILE_VEX_ANNOTATION);
     assert(C23Lexer_getSource(lexer) == replacement);
@@ -1178,27 +1176,27 @@ static i32 suite_c23_lexer() {
     assert(C23Lexer_getOffset(lexer) == 0u);
     assert(!C23Lexer_isDone(lexer));
     BoundedText structProjection = C23Lexer_toStringStruct(lexer);
-    assert(strstr(structProjection.text, "documentId=26") != nullptr);
+    assert(string_contains(structProjection.text, "documentId=26"));
     BoundedText valueProjection = C23Lexer_toString(lexer);
-    assert(strstr(valueProjection.text, "document=26") != nullptr);
+    assert(string_contains(valueProjection.text, "document=26"));
     C23Lexer_free(lexer);
 
     const u8 nulInString[] = {'"', 'a', 0u, 'b', '"'};
-    lexer = C23Lexer(35u, (const char*) nulInString, sizeof nulInString);
+    lexer = C23Lexer(35u, (string) nulInString, sizeof nulInString);
     take(lexer, SYNTAX_ROLE_INVALID, 0u, 3u);
     take(lexer, SYNTAX_ROLE_IDENTIFIER, 3u, 4u);
     take(lexer, SYNTAX_ROLE_INVALID, 4u, 5u);
     C23Lexer_free(lexer);
 
     const u8 nulEscapedInString[] = {'"', 'a', '\\', 0u, 'b', '"'};
-    lexer = C23Lexer(36u, (const char*) nulEscapedInString, sizeof nulEscapedInString);
+    lexer = C23Lexer(36u, (string) nulEscapedInString, sizeof nulEscapedInString);
     take(lexer, SYNTAX_ROLE_INVALID, 0u, 4u);
     take(lexer, SYNTAX_ROLE_IDENTIFIER, 4u, 5u);
     take(lexer, SYNTAX_ROLE_INVALID, 5u, 6u);
     C23Lexer_free(lexer);
 
     const u8 nulInCharacter[] = {'\'', 'a', 0u, '\''};
-    lexer = C23Lexer(37u, (const char*) nulInCharacter, sizeof nulInCharacter);
+    lexer = C23Lexer(37u, (string) nulInCharacter, sizeof nulInCharacter);
     take(lexer, SYNTAX_ROLE_INVALID, 0u, 3u);
     take(lexer, SYNTAX_ROLE_INVALID, 3u, 4u);
     C23Lexer_free(lexer);
@@ -1206,7 +1204,7 @@ static i32 suite_c23_lexer() {
     const u8 maximalSubparts[] = {
         0xE0u, 0x80u, 0x80u, 0xF1u, 0x80u, 'x'
     };
-    lexer = C23Lexer(29u, (const char*) maximalSubparts, sizeof maximalSubparts);
+    lexer = C23Lexer(29u, (string) maximalSubparts, sizeof maximalSubparts);
     take(lexer, SYNTAX_ROLE_INVALID, 0u, 1u);
     take(lexer, SYNTAX_ROLE_INVALID, 1u, 2u);
     take(lexer, SYNTAX_ROLE_INVALID, 2u, 3u);
@@ -1215,7 +1213,7 @@ static i32 suite_c23_lexer() {
     C23Lexer_free(lexer);
 
     const u8 commentBytes[] = {'/', '*', 'a', 0xE1u, 0x80u, 'x', '*', '/', 'z'};
-    lexer = C23Lexer(24u, (const char*) commentBytes, sizeof commentBytes);
+    lexer = C23Lexer(24u, (string) commentBytes, sizeof commentBytes);
     take(lexer, SYNTAX_ROLE_COMMENT, 0u, 3u);
     take(lexer, SYNTAX_ROLE_INVALID, 3u, 5u);
     take(lexer, SYNTAX_ROLE_COMMENT, 5u, 8u);
@@ -1223,13 +1221,13 @@ static i32 suite_c23_lexer() {
     C23Lexer_free(lexer);
 
     const u8 stringBytes[] = {'"', 'a', 0xE1u, 0x80u, 'b', '"'};
-    lexer = C23Lexer(25u, (const char*) stringBytes, sizeof stringBytes);
+    lexer = C23Lexer(25u, (string) stringBytes, sizeof stringBytes);
     take(lexer, SYNTAX_ROLE_STRING, 0u, 2u);
     take(lexer, SYNTAX_ROLE_INVALID, 2u, 4u);
     take(lexer, SYNTAX_ROLE_STRING, 4u, 6u);
     C23Lexer_free(lexer);
 
-    const char validUtf8String[] = {'"', (char) 0xC3u, (char) 0xA9u, '"'};
+    const utf8 validUtf8String[] = {'"', (utf8) 0xC3u, (utf8) 0xA9u, '"'};
     lexer = C23Lexer(33u, validUtf8String, sizeof validUtf8String);
     take(lexer, SYNTAX_ROLE_STRING, 0u, sizeof validUtf8String);
     C23Lexer_free(lexer);
@@ -1243,7 +1241,7 @@ static i32 suite_c23_lexer() {
     lexer = C23Lexer(20u, source, strlen(source));
     assert(C23Lexer_setProfile(lexer, C23_LEXER_PROFILE_VEX_ANNOTATION));
     C23LexStep sigil = take(lexer, SYNTAX_ROLE_ANNOTATION_SIGIL, 0u, 2u);
-    assert(strcmp(sigil.span.styleKey, "annotation.sigil") == 0);
+    assert(string_equals(sigil.span.styleKey, "annotation.sigil"));
     take(lexer, SYNTAX_ROLE_IDENTIFIER, 2u, 11u);
     take(lexer, SYNTAX_ROLE_BRACKET, 11u, 12u);
     take(lexer, SYNTAX_ROLE_STRING, 12u, 15u);
@@ -1305,14 +1303,14 @@ static i32 suite_c23_lexer() {
     take(lexer, SYNTAX_ROLE_IDENTIFIER, 4u, 5u);
     C23Lexer_free(lexer);
 
-    const char *coverageSamples[] = {
+    string coverageSamples[] = {
         "int a; // comment\nchar *b.sh = \"text\";",
         "a\\\nb.sh",
         "\"a\\\nb.sh\"",
         "'a\\\nb.sh'",
-        (const char*) nulInString,
-        (const char*) nulEscapedInString,
-        (const char*) nulInCharacter
+        (string) nulInString,
+        (string) nulEscapedInString,
+        (string) nulInCharacter
     };
     const bytes coverageLengths[] = {
         strlen(coverageSamples[0]), strlen(coverageSamples[1]), strlen(coverageSamples[2]),
@@ -1360,9 +1358,9 @@ static i32 suite_symbol() {
     assert(Symbol_getId(&symbol) == 42);
     assert(Symbol_getScopeId(&symbol) == 9);
     assert(Symbol_getKind(&symbol) == SYMBOL_KIND_FUNCTION);
-    assert(strcmp(Symbol_getName(&symbol), "paint") == 0);
+    assert(string_equals(Symbol_getName(&symbol), "paint"));
     Symbol_setName(&symbol, "draw");
-    assert(strcmp(Symbol_getName(&symbol), "draw") == 0);
+    assert(string_equals(Symbol_getName(&symbol), "draw"));
     assert(Symbol_getName(nullptr) == nullptr);
     Symbol_setId(nullptr, 3);
     return 0;
@@ -1433,13 +1431,13 @@ static i32 suite_file_analysis() {
     assert(FileAnalysis_getDocumentRevision(analysis) == 4u);
     assert(FileAnalysis_getCompilationContextId(analysis) == 99u);
 
-    char name[] = "load";
+    utf8 name[] = "load";
     Symbol symbol = Symbol_5(200u, 1u, SYMBOL_KIND_FUNCTION, name,
                              SourceRange_3(20u, 0u, 4u));
     assert(FileAnalysis_addSymbol(analysis, symbol));
     name[0] = 'X';
     Symbol saved = FileAnalysis_getSymbolAt(analysis, 0u);
-    assert(strcmp(saved.name, "load") == 0);
+    assert(string_equals(saved.name, "load"));
     assert(!FileAnalysis_addSymbol(analysis, saved));
     assert(FileAnalysis_getSymbolCount(analysis) == 1u);
 
@@ -1457,7 +1455,7 @@ static i32 suite_file_analysis() {
 
 /** Suite: project_index (from index/project_index_test.c). */
 static Symbol makeFunction(u64 id, u32 documentId, bytes start, bytes end,
-                           const char *name) {
+                           string name) {
     return Symbol_5(id, 1u, SYMBOL_KIND_FUNCTION, name,
                     SourceRange_3(documentId, start, end));
 }
@@ -1490,7 +1488,7 @@ static i32 suite_project_index() {
     assert(ProjectIndex_getAnalysisCount(index) == 2u);
     assert(ProjectIndex_getDeclarationCount(index, 400u, 70u) == 2u);
     Symbol declaration = ProjectIndex_getDeclarationAt(index, 400u, 70u, 1u);
-    assert(strcmp(declaration.name, "load") == 0);
+    assert(string_equals(declaration.name, "load"));
     assert(declaration.declarationRange.documentId == 102u);
     assert(ProjectIndex_getReferenceCount(index, 400u, 70u) == 1u);
     Reference usage = ProjectIndex_getReferenceAt(index, 400u, 70u, 0u);
@@ -1529,7 +1527,7 @@ static i32 suite_bounded_text() {
     BoundedText text = BoundedText("hello");
     assert(BoundedText_equals(&text, "hello"));
     assert(!BoundedText_isTruncated(&text));
-    char longText[BOUNDED_TEXT_CAPACITY + 4u];
+    utf8 longText[BOUNDED_TEXT_CAPACITY + 4u];
     memset(longText, 'x', sizeof longText);
     longText[sizeof longText - 1u] = '\0';
     BoundedText cut = BoundedText(longText);
@@ -1541,30 +1539,30 @@ static i32 suite_bounded_text() {
 
 /** Suite: role (from syntax/role_test.c). */
 static i32 suite_role() {
-    assert(strcmp(SyntaxRole_name(SYNTAX_ROLE_DEREFERENCE), "operator.deref") == 0);
-    assert(strcmp(SyntaxRole_styleKey(SYNTAX_ROLE_DEREFERENCE), "operator.deref") == 0);
+    assert(string_equals(SyntaxRole_name(SYNTAX_ROLE_DEREFERENCE), "operator.deref"));
+    assert(string_equals(SyntaxRole_styleKey(SYNTAX_ROLE_DEREFERENCE), "operator.deref"));
     assert(SyntaxRole_isValid(SYNTAX_ROLE_MACRO_PARAMETER));
     assert(!SyntaxRole_isValid(SYNTAX_ROLE_NONE));
     assert(SyntaxRole_isValid(SYNTAX_ROLE_IDENTIFIER));
-    assert(strcmp(SyntaxRole_name(SYNTAX_ROLE_IDENTIFIER), "identifier") == 0);
-    assert(strcmp(SyntaxRole_styleKey(SYNTAX_ROLE_IDENTIFIER), "text") == 0);
+    assert(string_equals(SyntaxRole_name(SYNTAX_ROLE_IDENTIFIER), "identifier"));
+    assert(string_equals(SyntaxRole_styleKey(SYNTAX_ROLE_IDENTIFIER), "text"));
     for (u32 value = 0u; value <= (u32) SYNTAX_ROLE_IDENTIFIER; ++value) {
-        const char *name = SyntaxRole_name((SyntaxRole) value);
-        const char *key = SyntaxRole_styleKey((SyntaxRole) value);
+        string name = SyntaxRole_name((SyntaxRole) value);
+        string key = SyntaxRole_styleKey((SyntaxRole) value);
         assert(name != nullptr && name[0] != '\0');
         assert(key != nullptr && key[0] != '\0');
         if (value != (u32) SYNTAX_ROLE_INVALID)
-            assert(strcmp(name, "invalid") != 0);
+            assert(!string_equals(name, "invalid"));
     }
     assert(!SyntaxRole_isValid((SyntaxRole) ((u32) SYNTAX_ROLE_IDENTIFIER + 1u)));
-    assert(strcmp(SyntaxRole_name((SyntaxRole) 999u), "invalid") == 0);
+    assert(string_equals(SyntaxRole_name((SyntaxRole) 999u), "invalid"));
     return 0;
 }
 
 /** Suite: token_stream (from syntax/token_stream_test.c). */
 static i32 fakeSession;
 
-static any openBad(u32 documentId, const char *data, bytes length) {
+static any openBad(u32 documentId, string data, bytes length) {
     (discard) documentId;
     (discard) data;
     (discard) length;
@@ -1583,7 +1581,7 @@ static fn closeBad(any session) {
 }
 
 static i32 suite_token_stream() {
-    const char source[] = "int value = 23; // declaration\n";
+    const utf8 source[] = "int value = 23; // declaration\n";
     TextSnapshot *snapshot = TextSnapshot(40u, 7u, source, sizeof source - 1u);
     assert(snapshot != nullptr);
     LanguageRegistry *registry = LanguageRegistry_0();
@@ -1617,9 +1615,9 @@ static i32 suite_token_stream() {
     assert(sixth.kind == TOKEN_KIND_COMMENT);
     assert(TokenStream_getAt(stream, 6u).kind == TOKEN_KIND_UNKNOWN);
     BoundedText projection = TokenStream_toString(stream);
-    assert(strstr(projection.text, "document=40") != nullptr);
+    assert(string_contains(projection.text, "document=40"));
     projection = TokenStream_toStringStruct(stream);
-    assert(strstr(projection.text, "context=55") != nullptr);
+    assert(string_contains(projection.text, "context=55"));
 
     TextSnapshot_free(snapshot);
     assert(TextSnapshot_getReferenceCount(snapshot) == 2u);
@@ -1675,12 +1673,12 @@ i32 main(i32 argc, utf8 **argv) {
         { "role", suite_role },
         { "token_stream", suite_token_stream },
     };
-    const utf8 *filter = argc > 1 ? argv[1] : nullptr;
+    string filter = argc > 1 ? argv[1] : nullptr;
     bytes ran = 0;
     i32 failed = 0;
 
     for (bytes i = 0; i < sizeof(suites) / sizeof(suites[0]); i++) {
-        if (filter && strcmp(filter, suites[i].name) != 0)
+        if (filter && !string_equals(filter, suites[i].name))
             continue;
         if (suites[i].run() != 0)
             failed++;
@@ -1688,11 +1686,11 @@ i32 main(i32 argc, utf8 **argv) {
     }
 
     if (filter && ran == 0) {
-        fprintf(stderr, "language_test: unknown suite '%s'\n", filter);
+        fprint(stderr, "language_test: unknown suite '", filter, "'");
         return 2;
     }
     if (failed != 0) {
-        fprintf(stderr, "language_test: %d suite(s) FAILED\n", failed);
+        fprint(stderr, "language_test: ", failed, " suite(s) FAILED");
         return 1;
     }
     puts("language_test: PASS");
