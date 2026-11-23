@@ -37,7 +37,7 @@
  *   }
  *
  * PRIVATE HELPERS
- *   static const char *decorationName(TextStyleDecoration decoration)
+ *   static string decorationName(TextStyleDecoration decoration)
  *     Stable spelling used by the projections; unknown values report "unknown".
  *
  * FUNCTION REGISTRY
@@ -45,7 +45,7 @@
  *   Accessors:    get/setForeground, get/setBackground,
  *                 get/setDecorationColor, get/setFlags, get/setDecoration,
  *                 hasFlag
- *   Composition:  TextStyle_overlay(base, over) -> TextStyle
+ *   Composition:  TextStyle_overlay(base, over)  to  TextStyle
  *   Projections:  toString, toStringStruct
  *
  * CONTRACT: overlay treats TEXT_STYLE_COLOR_DEFAULT as "keep the base", unions
@@ -54,7 +54,7 @@
  * ============================================================================
  */
 
-static const char *decorationName(TextStyleDecoration decoration) {
+static string decorationName(TextStyleDecoration decoration) {
     switch (decoration) {
         case TEXT_DECORATION_NONE: return "none";
         case TEXT_DECORATION_UNDERLINE: return "underline";
@@ -67,8 +67,14 @@ static const char *decorationName(TextStyleDecoration decoration) {
     return "unknown";
 }
 
-TextStyle TextStyle_0() { return (TextStyle) {0}; }
-TextStyle TextStyle_zero() { return TextStyle_0(); }
+TextStyle TextStyle_0()
+{
+    return (TextStyle) {0};
+}
+TextStyle TextStyle_zero()
+{
+    return TextStyle_0();
+}
 
 TextStyle TextStyle_2(u32 fg, u32 bg) {
     return (TextStyle) {.fg = fg, .bg = bg};

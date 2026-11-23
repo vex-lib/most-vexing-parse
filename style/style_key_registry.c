@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "style/style_key_registry.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -27,15 +28,15 @@
  *
  * SLOT RECORD (owned by StyleKeyRegistry)
  *   StyleKeyEntry
- *     const char *name      // stable prefixed spelling, e.g. "c.pointer"
- *     const char *fallback  // core key this adapter key resolves through
+ *     string name      // stable prefixed spelling, e.g. "c.pointer"
+ *     string fallback  // core key this adapter key resolves through
  *
  * PRIVATE DATA
  *   CORE_KEYS[]  // the shared key vocabulary, in display order
  *
  * PRIVATE HELPERS
  *   equal        // null-safe string equality
- *   validPrefix  // "<lowercase/digits/->." prefix before the first dot
+ *   validPrefix  // "<lowercase/digits/ to ." prefix before the first dot
  *
  * FUNCTION REGISTRY
  *   constructors: StyleKeyRegistry_0, StyleKeyRegistry_2,
@@ -56,7 +57,7 @@
  * ============================================================================
  */
 
-static const char *CORE_KEYS[] = {
+static string CORE_KEYS[] = {
     "text", "keyword", "type", "type.parameter", "type.argument", "function", "method",
     "constructor", "parameter", "field", "variable", "constant", "namespace", "label",
     "macro", "macro.parameter", "macro.invocation", "annotation", "annotation.sigil",
@@ -69,16 +70,17 @@ static const char *CORE_KEYS[] = {
     "diag.hint", "diag.warning", "diag.error"
 };
 
-static bool equal(const char *a, const char *b) {
-    return a != nullptr && b != nullptr && strcmp(a, b) == 0;
+static bool equal(string a, string b) {
+    return a != nullptr && b != nullptr
+        && string_equals(a, b);
 }
 
-static bool validPrefix(const char *name) {
+static bool validPrefix(string name) {
     if (name == nullptr || name[0] == '\0')
         return false;
     bool dot = false;
     for (bytes i = 0u; name[i] != '\0'; ++i) {
-        char c = name[i];
+        utf8 c = name[i];
         if (c == '.') { dot = true; break; }
         if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'))
             return false;
@@ -86,84 +88,125 @@ static bool validPrefix(const char *name) {
     return dot;
 }
 
-StyleKeyRegistry StyleKeyRegistry_0() { return (StyleKeyRegistry) {0}; }
-StyleKeyRegistry StyleKeyRegistry_zero() { return StyleKeyRegistry_0(); }
+StyleKeyRegistry StyleKeyRegistry_0()
+{
+    return (StyleKeyRegistry) {0};
+}
+StyleKeyRegistry StyleKeyRegistry_zero()
+{
+    return StyleKeyRegistry_0();
+}
 StyleKeyRegistry StyleKeyRegistry_2(const StyleKeyEntry *entries, bytes count) {
     return (StyleKeyRegistry) {.adapterEntries = entries, .adapterCount = count};
 }
 
 ;;GETTER
-static inline bytes StyleKeyRegistry_adapterCount(const StyleKeyRegistry *self) { return (*self).adapterCount; }
+static inline bytes StyleKeyRegistry_adapterCount(const StyleKeyRegistry *self)
+{
+    return (*self).adapterCount;
+}
 ;;GETTER
-static inline const StyleKeyEntry *StyleKeyRegistry_adapterEntries(const StyleKeyRegistry *self) { return (*self).adapterEntries; }
+static inline const StyleKeyEntry *StyleKeyRegistry_adapterEntries(const StyleKeyRegistry *self)
+{
+    return (*self).adapterEntries;
+}
 ;;GETTER
-static inline const char *StyleKeyEntry_name(const StyleKeyEntry *entry) { return (*entry).name; }
+static inline string StyleKeyEntry_name(const StyleKeyEntry *entry)
+{
+    return (*entry).name;
+}
 ;;GETTER
-static inline const char *StyleKeyEntry_fallback(const StyleKeyEntry *entry) { return (*entry).fallback; }
+static inline string StyleKeyEntry_fallback(const StyleKeyEntry *entry)
+{
+    return (*entry).fallback;
+}
 
-bytes StyleKeyRegistry_coreCount() { return sizeof CORE_KEYS / sizeof CORE_KEYS[0]; }
+bytes StyleKeyRegistry_coreCount()
+{
+    return sizeof CORE_KEYS / sizeof CORE_KEYS[0];
+}
 bytes StyleKeyRegistry_count(const StyleKeyRegistry *self) {
     return self == nullptr ? 0u : StyleKeyRegistry_coreCount() + StyleKeyRegistry_adapterCount(self);
 }
-const char *StyleKeyRegistry_name(const StyleKeyRegistry *self, bytes index) {
-    if (self == nullptr) return nullptr;
-    if (index < StyleKeyRegistry_coreCount()) return CORE_KEYS[index];
+string StyleKeyRegistry_name(const StyleKeyRegistry *self, bytes index) {
+    if (self == nullptr)
+        return nullptr;
+    if (index < StyleKeyRegistry_coreCount())
+        return CORE_KEYS[index];
     index -= StyleKeyRegistry_coreCount();
     return index < StyleKeyRegistry_adapterCount(self) && StyleKeyRegistry_adapterEntries(self) != nullptr
         ? StyleKeyRegistry_adapterEntries(self)[index].name : nullptr;
 }
 
-bool StyleKeyRegistry_isCore(const StyleKeyRegistry *self, const char *name) {
+bool StyleKeyRegistry_isCore(const StyleKeyRegistry *self, string name) {
     (discard) self;
     for (bytes i = 0u; i < StyleKeyRegistry_coreCount(); ++i)
-        if (equal(CORE_KEYS[i], name)) return true;
+        if (equal(CORE_KEYS[i], name))
+            return true;
     return false;
 }
-bool StyleKeyRegistry_isAdapter(const StyleKeyRegistry *self, const char *name) {
-    if (self == nullptr || StyleKeyRegistry_adapterEntries(self) == nullptr) return false;
+bool StyleKeyRegistry_isAdapter(const StyleKeyRegistry *self, string name) {
+    if (self == nullptr || StyleKeyRegistry_adapterEntries(self) == nullptr)
+        return false;
     for (bytes i = 0u; i < StyleKeyRegistry_adapterCount(self); ++i)
-        if (equal(StyleKeyRegistry_adapterEntries(self)[i].name, name)) return true;
+        if (equal(StyleKeyRegistry_adapterEntries(self)[i].name, name))
+            return true;
     return false;
 }
-const char *StyleKeyRegistry_fallback(const StyleKeyRegistry *self, const char *name) {
-    if (self == nullptr || name == nullptr) return nullptr;
-    if (StyleKeyRegistry_isCore(self, name)) return equal(name, "text") ? nullptr : "text";
+string StyleKeyRegistry_fallback(const StyleKeyRegistry *self, string name) {
+    if (self == nullptr || name == nullptr)
+        return nullptr;
+    if (StyleKeyRegistry_isCore(self, name))
+        return equal(name, "text") ? nullptr : "text";
     if (StyleKeyRegistry_adapterEntries(self) != nullptr)
         for (bytes i = 0u; i < StyleKeyRegistry_adapterCount(self); ++i)
             if (equal(StyleKeyRegistry_adapterEntries(self)[i].name, name))
                 return StyleKeyRegistry_adapterEntries(self)[i].fallback;
     return nullptr;
 }
-const char *StyleKeyRegistry_resolve(const StyleKeyRegistry *self, const char *name) {
-    if (self == nullptr || name == nullptr) return nullptr;
-    const char *current = name;
+string StyleKeyRegistry_resolve(const StyleKeyRegistry *self, string name) {
+    if (self == nullptr || name == nullptr)
+        return nullptr;
+    string current = name;
     for (bytes step = 0u; step <= StyleKeyRegistry_count(self); ++step) {
-        if (StyleKeyRegistry_isCore(self, current)) return current;
+        if (StyleKeyRegistry_isCore(self, current))
+            return current;
         current = StyleKeyRegistry_fallback(self, current);
-        if (current == nullptr) return nullptr;
+        if (current == nullptr)
+            return nullptr;
     }
     return nullptr;
 }
 
 StyleKeyIssue StyleKeyRegistry_check(const StyleKeyRegistry *self) {
-    if (self == nullptr) return STYLE_KEY_ISSUE_ENTRY_NULL;
+    if (self == nullptr)
+        return STYLE_KEY_ISSUE_ENTRY_NULL;
     if (StyleKeyRegistry_adapterCount(self) > 0u && StyleKeyRegistry_adapterEntries(self) == nullptr)
         return STYLE_KEY_ISSUE_ENTRY_NULL;
     for (bytes i = 0u; i < StyleKeyRegistry_adapterCount(self); ++i) {
         const StyleKeyEntry *entry = &StyleKeyRegistry_adapterEntries(self)[i];
-        const char *name = StyleKeyEntry_name(entry);
-        const char *fallback = StyleKeyEntry_fallback(entry);
-        if (name == nullptr || name[0] == '\0') return STYLE_KEY_ISSUE_NAME_EMPTY;
-        if (!validPrefix(name)) return STYLE_KEY_ISSUE_PREFIX_INVALID;
-        if (StyleKeyRegistry_isCore(self, name)) return STYLE_KEY_ISSUE_COLLIDES_CORE;
-        if (fallback == nullptr || fallback[0] == '\0') return STYLE_KEY_ISSUE_FALLBACK_EMPTY;
-        if (!StyleKeyRegistry_isCore(self, fallback)) return STYLE_KEY_ISSUE_FALLBACK_NOT_CORE;
+        string name = StyleKeyEntry_name(entry);
+        string fallback = StyleKeyEntry_fallback(entry);
+        if (name == nullptr || name[0] == '\0')
+            return STYLE_KEY_ISSUE_NAME_EMPTY;
+        if (!validPrefix(name))
+            return STYLE_KEY_ISSUE_PREFIX_INVALID;
+        if (StyleKeyRegistry_isCore(self, name))
+            return STYLE_KEY_ISSUE_COLLIDES_CORE;
+        if (fallback == nullptr || fallback[0] == '\0')
+            return STYLE_KEY_ISSUE_FALLBACK_EMPTY;
+        if (!StyleKeyRegistry_isCore(self, fallback))
+            return STYLE_KEY_ISSUE_FALLBACK_NOT_CORE;
         for (bytes j = 0u; j < i; ++j)
-            if (equal(name, StyleKeyRegistry_adapterEntries(self)[j].name)) return STYLE_KEY_ISSUE_DUPLICATE;
+            if (equal(name, StyleKeyRegistry_adapterEntries(self)[j].name))
+                return STYLE_KEY_ISSUE_DUPLICATE;
     }
     return STYLE_KEY_ISSUE_NONE;
 }
-bool StyleKeyRegistry_isValid(const StyleKeyRegistry *self) { return StyleKeyRegistry_check(self) == STYLE_KEY_ISSUE_NONE; }
+bool StyleKeyRegistry_isValid(const StyleKeyRegistry *self)
+{
+    return StyleKeyRegistry_check(self) == STYLE_KEY_ISSUE_NONE;
+}
 BoundedText StyleKeyRegistry_toString(const StyleKeyRegistry *self) {
     return self == nullptr ? BoundedText_1("nullptr") : BoundedText_format("StyleKeyRegistry(count=%zu)", StyleKeyRegistry_count(self));
 }
