@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "index/dependency_graph.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include <string.h>
 
 ;;DEFINITION
 /** DependencyGraph stores caller-provided dependency edges between inventoried
@@ -16,12 +17,6 @@
  * failed replacement preserves existing edges; cycles are permitted and
  * traversal is bounded by project file count. */
 
-typedef struct DependencyRow {
-    u64 fileId;
-    u64 *dependencyFileIds;
-    bytes dependencyCount;
-} DependencyRow;
-
 struct DependencyGraph {
     const LanguageProject *project;
     DependencyRow *rows;
@@ -30,21 +25,45 @@ struct DependencyGraph {
 };
 
 ;;GETTER
-static inline const LanguageProject *DependencyGraph_project(const DependencyGraph *self) { return (*self).project; }
+static inline const LanguageProject *DependencyGraph_project(const DependencyGraph *self)
+{
+    return (*self).project;
+}
 ;;SETTER
-static inline fn DependencyGraph_setProject(DependencyGraph *self, const LanguageProject *v) { (*self).project = v; }
+static inline fn DependencyGraph_setProject(DependencyGraph *self, const LanguageProject *v)
+{
+    (*self).project = v;
+}
 ;;GETTER
-static inline DependencyRow *DependencyGraph_rows(const DependencyGraph *self) { return (*self).rows; }
+static inline DependencyRow *DependencyGraph_rows(const DependencyGraph *self)
+{
+    return (*self).rows;
+}
 ;;SETTER
-static inline fn DependencyGraph_setRows(DependencyGraph *self, DependencyRow *v) { (*self).rows = v; }
+static inline fn DependencyGraph_setRows(DependencyGraph *self, DependencyRow *v)
+{
+    (*self).rows = v;
+}
 ;;GETTER
-static inline bytes DependencyGraph_rowCount(const DependencyGraph *self) { return (*self).rowCount; }
+static inline bytes DependencyGraph_rowCount(const DependencyGraph *self)
+{
+    return (*self).rowCount;
+}
 ;;SETTER
-static inline fn DependencyGraph_setRowCount(DependencyGraph *self, bytes v) { (*self).rowCount = v; }
+static inline fn DependencyGraph_setRowCount(DependencyGraph *self, bytes v)
+{
+    (*self).rowCount = v;
+}
 ;;GETTER
-static inline bytes DependencyGraph_rowCapacity(const DependencyGraph *self) { return (*self).rowCapacity; }
+static inline bytes DependencyGraph_rowCapacity(const DependencyGraph *self)
+{
+    return (*self).rowCapacity;
+}
 ;;SETTER
-static inline fn DependencyGraph_setRowCapacity(DependencyGraph *self, bytes v) { (*self).rowCapacity = v; }
+static inline fn DependencyGraph_setRowCapacity(DependencyGraph *self, bytes v)
+{
+    (*self).rowCapacity = v;
+}
 
 static bytes findRow(const DependencyGraph *self, u64 fileId) {
     for (bytes index = 0u; index < DependencyGraph_rowCount(self); ++index)
@@ -58,11 +77,12 @@ DependencyGraph *DependencyGraph_1(const LanguageProject *project) {
         THROW("DependencyGraph: rejected null project");
         return nullptr;
     }
-    DependencyGraph *self = calloc(1u, sizeof *self);
+    DependencyGraph *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("DependencyGraph: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     DependencyGraph_setProject(self, project);
     return self;
 }
@@ -71,10 +91,10 @@ fn DependencyGraph_free(DependencyGraph *self) {
     if (self == nullptr)
         return;
     for (bytes index = 0u; index < DependencyGraph_rowCount(self); ++index)
-        free(DependencyGraph_rows(self)[index].dependencyFileIds);
-    free(DependencyGraph_rows(self));
+        MemoryArena_free(Language_arena(), DependencyGraph_rows(self)[index].dependencyFileIds);
+    MemoryArena_free(Language_arena(), DependencyGraph_rows(self));
     DependencyGraph_setRows(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool DependencyGraph_setDependencies(DependencyGraph *self, u64 fileId,
@@ -100,7 +120,7 @@ bool DependencyGraph_setDependencies(DependencyGraph *self, u64 fileId,
     }
     u64 *copy = nullptr;
     if (dependencyCount != 0u) {
-        copy = malloc(dependencyCount * sizeof(u64));
+        copy = MemoryArena_alloc(Language_arena(), 0, dependencyCount * sizeof(u64));
         if (copy == nullptr) {
             THROW("DependencyGraph: allocation failed for dependency list");
             return false;
@@ -114,20 +134,20 @@ bool DependencyGraph_setDependencies(DependencyGraph *self, u64 fileId,
         u64 *previous = DependencyGraph_rows(self)[rowIndex].dependencyFileIds;
         DependencyGraph_rows(self)[rowIndex].dependencyFileIds = copy;
         DependencyGraph_rows(self)[rowIndex].dependencyCount = dependencyCount;
-        free(previous);
+        MemoryArena_free(Language_arena(), previous);
         return true;
     }
     if (DependencyGraph_rowCount(self) == DependencyGraph_rowCapacity(self)) {
         bytes next = DependencyGraph_rowCapacity(self) == 0u ? 8u : DependencyGraph_rowCapacity(self) * 2u;
         if (next < DependencyGraph_rowCapacity(self) || next > SIZE_MAX / sizeof(DependencyRow)) {
             THROW("DependencyGraph: row capacity overflow");
-            free(copy);
+            MemoryArena_free(Language_arena(), copy);
             return false;
         }
-        DependencyRow *grown = realloc(DependencyGraph_rows(self), next * sizeof(DependencyRow));
+        DependencyRow *grown = MemoryArena_realloc(Language_arena(), DependencyGraph_rows(self), next * sizeof(DependencyRow));
         if (grown == nullptr) {
             THROW("DependencyGraph: allocation failed for row capacity %zu", next);
-            free(copy);
+            MemoryArena_free(Language_arena(), copy);
             return false;
         }
         DependencyGraph_setRows(self, grown);
@@ -192,11 +212,11 @@ bool DependencyGraph_isAffectedBy(const DependencyGraph *self,
     bytes fileCount = LanguageProject_getFileCount(DependencyGraph_project(self));
     if (fileCount > SIZE_MAX / sizeof(u64))
         return false;
-    u64 *queue = malloc(fileCount * sizeof(u64));
-    u64 *visited = malloc(fileCount * sizeof(u64));
+    u64 *queue = MemoryArena_alloc(Language_arena(), 0, fileCount * sizeof(u64));
+    u64 *visited = MemoryArena_alloc(Language_arena(), 0, fileCount * sizeof(u64));
     if (queue == nullptr || visited == nullptr) {
-        free(queue);
-        free(visited);
+        MemoryArena_free(Language_arena(), queue);
+        MemoryArena_free(Language_arena(), visited);
         THROW("DependencyGraph: allocation failed for bounded traversal");
         return false;
     }
@@ -227,8 +247,8 @@ bool DependencyGraph_isAffectedBy(const DependencyGraph *self,
             }
         }
     }
-    free(queue);
-    free(visited);
+    MemoryArena_free(Language_arena(), queue);
+    MemoryArena_free(Language_arena(), visited);
     return affected;
 }
 

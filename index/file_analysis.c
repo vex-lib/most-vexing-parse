@@ -1,6 +1,6 @@
 #include "vex.h"
 #include "index/file_analysis.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -29,16 +29,16 @@ struct FileAnalysis {
     bytes referenceCapacity;
 };
 
-static char *copyName(const char *name) {
+static utf8 *copyName(string name) {
     bytes length = strlen(name);
-    char *copy = malloc(length + 1u);
+    utf8 *copy = MemoryArena_alloc(Language_arena(), 0, length + 1u);
     if (copy != nullptr)
         memcpy(copy, name, length + 1u);
     return copy;
 }
 
 static any reserve(any items, bytes *capacity, bytes count,
-                     bytes itemSize, const char *kind) {
+                     bytes itemSize, string kind) {
     if (count < *capacity)
         return items;
     bytes next = *capacity == 0u ? 8u : *capacity * 2u;
@@ -46,7 +46,7 @@ static any reserve(any items, bytes *capacity, bytes count,
         THROW("FileAnalysis: %s capacity overflow", kind);
         return nullptr;
     }
-    any grown = realloc(items, next * itemSize);
+    any grown = MemoryArena_realloc(Language_arena(), items, next * itemSize);
     if (grown == nullptr) {
         THROW("FileAnalysis: allocation failed for %s capacity %zu", kind, next);
         return nullptr;
@@ -56,45 +56,105 @@ static any reserve(any items, bytes *capacity, bytes count,
 }
 
 ;;GETTER
-static inline u64 FileAnalysis_fileId(const FileAnalysis *self) { return (*self).fileId; }
+static inline u64 FileAnalysis_fileId(const FileAnalysis *self)
+{
+    return (*self).fileId;
+}
 ;;SETTER
-static inline fn FileAnalysis_setFileId(FileAnalysis *self, u64 v) { (*self).fileId = v; }
+static inline fn FileAnalysis_setFileId(FileAnalysis *self, u64 v)
+{
+    (*self).fileId = v;
+}
 ;;GETTER
-static inline u32 FileAnalysis_documentId(const FileAnalysis *self) { return (*self).documentId; }
+static inline u32 FileAnalysis_documentId(const FileAnalysis *self)
+{
+    return (*self).documentId;
+}
 ;;SETTER
-static inline fn FileAnalysis_setDocumentId(FileAnalysis *self, u32 v) { (*self).documentId = v; }
+static inline fn FileAnalysis_setDocumentId(FileAnalysis *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;GETTER
-static inline u64 FileAnalysis_documentRevision(const FileAnalysis *self) { return (*self).documentRevision; }
+static inline u64 FileAnalysis_documentRevision(const FileAnalysis *self)
+{
+    return (*self).documentRevision;
+}
 ;;SETTER
-static inline fn FileAnalysis_setDocumentRevision(FileAnalysis *self, u64 v) { (*self).documentRevision = v; }
+static inline fn FileAnalysis_setDocumentRevision(FileAnalysis *self, u64 v)
+{
+    (*self).documentRevision = v;
+}
 ;;GETTER
-static inline u64 FileAnalysis_compilationContextId(const FileAnalysis *self) { return (*self).compilationContextId; }
+static inline u64 FileAnalysis_compilationContextId(const FileAnalysis *self)
+{
+    return (*self).compilationContextId;
+}
 ;;SETTER
-static inline fn FileAnalysis_setCompilationContextId(FileAnalysis *self, u64 v) { (*self).compilationContextId = v; }
+static inline fn FileAnalysis_setCompilationContextId(FileAnalysis *self, u64 v)
+{
+    (*self).compilationContextId = v;
+}
 ;;GETTER
-static inline Symbol *FileAnalysis_symbols(const FileAnalysis *self) { return (*self).symbols; }
+static inline Symbol *FileAnalysis_symbols(const FileAnalysis *self)
+{
+    return (*self).symbols;
+}
 ;;SETTER
-static inline fn FileAnalysis_setSymbols(FileAnalysis *self, Symbol *v) { (*self).symbols = v; }
+static inline fn FileAnalysis_setSymbols(FileAnalysis *self, Symbol *v)
+{
+    (*self).symbols = v;
+}
 ;;GETTER
-static inline bytes FileAnalysis_symbolCount(const FileAnalysis *self) { return (*self).symbolCount; }
+static inline bytes FileAnalysis_symbolCount(const FileAnalysis *self)
+{
+    return (*self).symbolCount;
+}
 ;;SETTER
-static inline fn FileAnalysis_setSymbolCount(FileAnalysis *self, bytes v) { (*self).symbolCount = v; }
+static inline fn FileAnalysis_setSymbolCount(FileAnalysis *self, bytes v)
+{
+    (*self).symbolCount = v;
+}
 ;;GETTER
-static inline bytes FileAnalysis_symbolCapacity(const FileAnalysis *self) { return (*self).symbolCapacity; }
+static inline bytes FileAnalysis_symbolCapacity(const FileAnalysis *self)
+{
+    return (*self).symbolCapacity;
+}
 ;;SETTER
-static inline fn FileAnalysis_setSymbolCapacity(FileAnalysis *self, bytes v) { (*self).symbolCapacity = v; }
+static inline fn FileAnalysis_setSymbolCapacity(FileAnalysis *self, bytes v)
+{
+    (*self).symbolCapacity = v;
+}
 ;;GETTER
-static inline Reference *FileAnalysis_references(const FileAnalysis *self) { return (*self).references; }
+static inline Reference *FileAnalysis_references(const FileAnalysis *self)
+{
+    return (*self).references;
+}
 ;;SETTER
-static inline fn FileAnalysis_setReferences(FileAnalysis *self, Reference *v) { (*self).references = v; }
+static inline fn FileAnalysis_setReferences(FileAnalysis *self, Reference *v)
+{
+    (*self).references = v;
+}
 ;;GETTER
-static inline bytes FileAnalysis_referenceCount(const FileAnalysis *self) { return (*self).referenceCount; }
+static inline bytes FileAnalysis_referenceCount(const FileAnalysis *self)
+{
+    return (*self).referenceCount;
+}
 ;;SETTER
-static inline fn FileAnalysis_setReferenceCount(FileAnalysis *self, bytes v) { (*self).referenceCount = v; }
+static inline fn FileAnalysis_setReferenceCount(FileAnalysis *self, bytes v)
+{
+    (*self).referenceCount = v;
+}
 ;;GETTER
-static inline bytes FileAnalysis_referenceCapacity(const FileAnalysis *self) { return (*self).referenceCapacity; }
+static inline bytes FileAnalysis_referenceCapacity(const FileAnalysis *self)
+{
+    return (*self).referenceCapacity;
+}
 ;;SETTER
-static inline fn FileAnalysis_setReferenceCapacity(FileAnalysis *self, bytes v) { (*self).referenceCapacity = v; }
+static inline fn FileAnalysis_setReferenceCapacity(FileAnalysis *self, bytes v)
+{
+    (*self).referenceCapacity = v;
+}
 
 FileAnalysis *FileAnalysis_4(u64 fileId, u32 documentId,
                              u64 documentRevision,
@@ -104,11 +164,12 @@ FileAnalysis *FileAnalysis_4(u64 fileId, u32 documentId,
         THROW("FileAnalysis: rejected zero file, document, revision or context identity");
         return nullptr;
     }
-    FileAnalysis *self = calloc(1u, sizeof *self);
+    FileAnalysis *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("FileAnalysis: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     FileAnalysis_setFileId(self, fileId);
     FileAnalysis_setDocumentId(self, documentId);
     FileAnalysis_setDocumentRevision(self, documentRevision);
@@ -120,12 +181,12 @@ fn FileAnalysis_free(FileAnalysis *self) {
     if (self == nullptr)
         return;
     for (bytes index = 0u; index < FileAnalysis_symbolCount(self); ++index)
-        free((any) FileAnalysis_symbols(self)[index].name);
-    free(FileAnalysis_symbols(self));
+        MemoryArena_free(Language_arena(), (any) FileAnalysis_symbols(self)[index].name);
+    MemoryArena_free(Language_arena(), FileAnalysis_symbols(self));
     FileAnalysis_setSymbols(self, nullptr);
-    free(FileAnalysis_references(self));
+    MemoryArena_free(Language_arena(), FileAnalysis_references(self));
     FileAnalysis_setReferences(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool FileAnalysis_addSymbol(FileAnalysis *self, Symbol symbol) {
@@ -141,7 +202,7 @@ bool FileAnalysis_addSymbol(FileAnalysis *self, Symbol symbol) {
             THROW("FileAnalysis: duplicate symbol id in one file contribution");
             return false;
         }
-    char *name = copyName(symbol.name);
+    utf8 *name = copyName(symbol.name);
     if (name == nullptr) {
         THROW("FileAnalysis: allocation failed copying symbol name");
         return false;
@@ -151,7 +212,7 @@ bool FileAnalysis_addSymbol(FileAnalysis *self, Symbol symbol) {
                               FileAnalysis_symbolCount(self), sizeof(Symbol), "symbol");
     FileAnalysis_setSymbolCapacity(self, symbolCapacity);
     if (symbols == nullptr) {
-        free(name);
+        MemoryArena_free(Language_arena(), name);
         return false;
     }
     FileAnalysis_setSymbols(self, symbols);
@@ -183,9 +244,15 @@ bool FileAnalysis_addReference(FileAnalysis *self, Reference reference) {
     return true;
 }
 ;;GETTER
-u64 FileAnalysis_getFileId(const FileAnalysis *self) { return self == nullptr ? 0u : FileAnalysis_fileId(self); }
+u64 FileAnalysis_getFileId(const FileAnalysis *self)
+{
+    return self == nullptr ? 0u : FileAnalysis_fileId(self);
+}
 ;;GETTER
-u32 FileAnalysis_getDocumentId(const FileAnalysis *self) { return self == nullptr ? 0u : FileAnalysis_documentId(self); }
+u32 FileAnalysis_getDocumentId(const FileAnalysis *self)
+{
+    return self == nullptr ? 0u : FileAnalysis_documentId(self);
+}
 ;;GETTER
 u64 FileAnalysis_getDocumentRevision(const FileAnalysis *self) {
     return self == nullptr ? 0u : FileAnalysis_documentRevision(self);

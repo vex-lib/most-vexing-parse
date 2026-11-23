@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "index/project_index.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -26,21 +27,45 @@ struct ProjectIndex {
 };
 
 ;;GETTER
-static inline const LanguageProject *ProjectIndex_project(const ProjectIndex *self) { return (*self).project; }
+static inline const LanguageProject *ProjectIndex_project(const ProjectIndex *self)
+{
+    return (*self).project;
+}
 ;;SETTER
-static inline fn ProjectIndex_setProject(ProjectIndex *self, const LanguageProject *v) { (*self).project = v; }
+static inline fn ProjectIndex_setProject(ProjectIndex *self, const LanguageProject *v)
+{
+    (*self).project = v;
+}
 ;;GETTER
-static inline FileAnalysis **ProjectIndex_analyses(const ProjectIndex *self) { return (*self).analyses; }
+static inline FileAnalysis **ProjectIndex_analyses(const ProjectIndex *self)
+{
+    return (*self).analyses;
+}
 ;;SETTER
-static inline fn ProjectIndex_setAnalyses(ProjectIndex *self, FileAnalysis **v) { (*self).analyses = v; }
+static inline fn ProjectIndex_setAnalyses(ProjectIndex *self, FileAnalysis **v)
+{
+    (*self).analyses = v;
+}
 ;;GETTER
-static inline bytes ProjectIndex_analysisCount(const ProjectIndex *self) { return (*self).analysisCount; }
+static inline bytes ProjectIndex_analysisCount(const ProjectIndex *self)
+{
+    return (*self).analysisCount;
+}
 ;;SETTER
-static inline fn ProjectIndex_setAnalysisCount(ProjectIndex *self, bytes v) { (*self).analysisCount = v; }
+static inline fn ProjectIndex_setAnalysisCount(ProjectIndex *self, bytes v)
+{
+    (*self).analysisCount = v;
+}
 ;;GETTER
-static inline bytes ProjectIndex_analysisCapacity(const ProjectIndex *self) { return (*self).analysisCapacity; }
+static inline bytes ProjectIndex_analysisCapacity(const ProjectIndex *self)
+{
+    return (*self).analysisCapacity;
+}
 ;;SETTER
-static inline fn ProjectIndex_setAnalysisCapacity(ProjectIndex *self, bytes v) { (*self).analysisCapacity = v; }
+static inline fn ProjectIndex_setAnalysisCapacity(ProjectIndex *self, bytes v)
+{
+    (*self).analysisCapacity = v;
+}
 
 static bool symbolMatches(const Symbol *left, const Symbol *right) {
     return Symbol_getId(left) == Symbol_getId(right)
@@ -48,7 +73,7 @@ static bool symbolMatches(const Symbol *left, const Symbol *right) {
         && Symbol_getKind(left) == Symbol_getKind(right)
         && Symbol_getName(left) != nullptr
         && Symbol_getName(right) != nullptr
-        && strcmp(Symbol_getName(left), Symbol_getName(right)) == 0;
+        && string_equals(Symbol_getName(left), Symbol_getName(right));
 }
 
 static FileAnalysis *findMutable(ProjectIndex *self, u64 fileId, u64 contextId,
@@ -89,11 +114,12 @@ ProjectIndex *ProjectIndex_1(const LanguageProject *project) {
         THROW("ProjectIndex: rejected null project");
         return nullptr;
     }
-    ProjectIndex *self = calloc(1u, sizeof *self);
+    ProjectIndex *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("ProjectIndex: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     ProjectIndex_setProject(self, project);
     return self;
 }
@@ -103,9 +129,9 @@ fn ProjectIndex_free(ProjectIndex *self) {
         return;
     for (bytes index = 0u; index < ProjectIndex_analysisCount(self); ++index)
         FileAnalysis_free(ProjectIndex_analyses(self)[index]);
-    free(ProjectIndex_analyses(self));
+    MemoryArena_free(Language_arena(), ProjectIndex_analyses(self));
     ProjectIndex_setAnalyses(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool ProjectIndex_publish(ProjectIndex *self, const FileAnalysis *analysis) {
@@ -157,7 +183,7 @@ bool ProjectIndex_publish(ProjectIndex *self, const FileAnalysis *analysis) {
             FileAnalysis_free(copy);
             return false;
         }
-        FileAnalysis **grown = realloc(ProjectIndex_analyses(self), capacity * sizeof(FileAnalysis*));
+        FileAnalysis **grown = MemoryArena_realloc(Language_arena(), ProjectIndex_analyses(self), capacity * sizeof(FileAnalysis*));
         if (grown == nullptr) {
             THROW("ProjectIndex: allocation failed for %zu contributions", capacity);
             FileAnalysis_free(copy);
