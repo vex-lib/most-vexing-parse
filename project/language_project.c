@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "project/language_project.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -18,7 +19,7 @@
 
 struct LanguageProject {
     u64 id;
-    char *rootPath;
+    utf8 *rootPath;
     ProjectFile **files;
     bytes fileCount;
     bytes fileCapacity;
@@ -28,72 +29,127 @@ struct LanguageProject {
     ProjectConfiguration *configuration;
 };
 
-static char *copyRoot(const char *path) {
+static utf8 *copyRoot(string path) {
     bytes length = strlen(path);
-    char *copy = malloc(length + 1u);
+    utf8 *copy = MemoryArena_alloc(Language_arena(), 0, length + 1u);
     if (copy != nullptr)
         memcpy(copy, path, length + 1u);
     return copy;
 }
 
 ;;GETTER
-static inline u64 LanguageProject_id(const LanguageProject *self) { return (*self).id; }
+static inline u64 LanguageProject_id(const LanguageProject *self)
+{
+    return (*self).id;
+}
 ;;SETTER
-static inline fn LanguageProject_setId(LanguageProject *self, u64 v) { (*self).id = v; }
+static inline fn LanguageProject_setId(LanguageProject *self, u64 v)
+{
+    (*self).id = v;
+}
 ;;GETTER
-static inline char *LanguageProject_rootPath(const LanguageProject *self) { return (*self).rootPath; }
+static inline utf8 *LanguageProject_rootPath(const LanguageProject *self)
+{
+    return (*self).rootPath;
+}
 ;;SETTER
-static inline fn LanguageProject_setRootPath(LanguageProject *self, char *v) { (*self).rootPath = v; }
+static inline fn LanguageProject_setRootPath(LanguageProject *self, utf8 *v)
+{
+    (*self).rootPath = v;
+}
 ;;GETTER
-static inline ProjectFile **LanguageProject_files(const LanguageProject *self) { return (*self).files; }
+static inline ProjectFile **LanguageProject_files(const LanguageProject *self)
+{
+    return (*self).files;
+}
 ;;SETTER
-static inline fn LanguageProject_setFiles(LanguageProject *self, ProjectFile **v) { (*self).files = v; }
+static inline fn LanguageProject_setFiles(LanguageProject *self, ProjectFile **v)
+{
+    (*self).files = v;
+}
 ;;GETTER
-static inline bytes LanguageProject_fileCount(const LanguageProject *self) { return (*self).fileCount; }
+static inline bytes LanguageProject_fileCount(const LanguageProject *self)
+{
+    return (*self).fileCount;
+}
 ;;SETTER
-static inline fn LanguageProject_setFileCount(LanguageProject *self, bytes v) { (*self).fileCount = v; }
+static inline fn LanguageProject_setFileCount(LanguageProject *self, bytes v)
+{
+    (*self).fileCount = v;
+}
 ;;GETTER
-static inline bytes LanguageProject_fileCapacity(const LanguageProject *self) { return (*self).fileCapacity; }
+static inline bytes LanguageProject_fileCapacity(const LanguageProject *self)
+{
+    return (*self).fileCapacity;
+}
 ;;SETTER
-static inline fn LanguageProject_setFileCapacity(LanguageProject *self, bytes v) { (*self).fileCapacity = v; }
+static inline fn LanguageProject_setFileCapacity(LanguageProject *self, bytes v)
+{
+    (*self).fileCapacity = v;
+}
 ;;GETTER
-static inline BuildTarget **LanguageProject_targets(const LanguageProject *self) { return (*self).targets; }
+static inline BuildTarget **LanguageProject_targets(const LanguageProject *self)
+{
+    return (*self).targets;
+}
 ;;SETTER
-static inline fn LanguageProject_setTargets(LanguageProject *self, BuildTarget **v) { (*self).targets = v; }
+static inline fn LanguageProject_setTargets(LanguageProject *self, BuildTarget **v)
+{
+    (*self).targets = v;
+}
 ;;GETTER
-static inline bytes LanguageProject_targetCount(const LanguageProject *self) { return (*self).targetCount; }
+static inline bytes LanguageProject_targetCount(const LanguageProject *self)
+{
+    return (*self).targetCount;
+}
 ;;SETTER
-static inline fn LanguageProject_setTargetCount(LanguageProject *self, bytes v) { (*self).targetCount = v; }
+static inline fn LanguageProject_setTargetCount(LanguageProject *self, bytes v)
+{
+    (*self).targetCount = v;
+}
 ;;GETTER
-static inline bytes LanguageProject_targetCapacity(const LanguageProject *self) { return (*self).targetCapacity; }
+static inline bytes LanguageProject_targetCapacity(const LanguageProject *self)
+{
+    return (*self).targetCapacity;
+}
 ;;SETTER
-static inline fn LanguageProject_setTargetCapacity(LanguageProject *self, bytes v) { (*self).targetCapacity = v; }
+static inline fn LanguageProject_setTargetCapacity(LanguageProject *self, bytes v)
+{
+    (*self).targetCapacity = v;
+}
 ;;GETTER
-static inline ProjectConfiguration *LanguageProject_configuration(const LanguageProject *self) { return (*self).configuration; }
+static inline ProjectConfiguration *LanguageProject_configuration(const LanguageProject *self)
+{
+    return (*self).configuration;
+}
 ;;SETTER
-static inline fn LanguageProject_setConfiguration(LanguageProject *self, ProjectConfiguration *v) { (*self).configuration = v; }
+static inline fn LanguageProject_setConfiguration(LanguageProject *self, ProjectConfiguration *v)
+{
+    (*self).configuration = v;
+}
 
-LanguageProject *LanguageProject_2(u64 projectId, const char *rootPath) {
+LanguageProject *LanguageProject_2(u64 projectId, string rootPath) {
     if (projectId == 0u || rootPath == nullptr || rootPath[0] == '\0') {
         THROW("LanguageProject: rejected invalid id or root path");
         return nullptr;
     }
-    LanguageProject *self = calloc(1u, sizeof *self);
+    LanguageProject *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("LanguageProject: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     LanguageProject_setRootPath(self, copyRoot(rootPath));
     if (LanguageProject_rootPath(self) == nullptr) {
         THROW("LanguageProject: allocation failed while copying root path");
-        free(self);
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     LanguageProject_setConfiguration(self, ProjectConfiguration_0());
     if (LanguageProject_configuration(self) == nullptr) {
         THROW("LanguageProject: unable to create project configuration");
-        free(LanguageProject_rootPath(self));
-        free(self);
+        MemoryArena_free(Language_arena(), LanguageProject_rootPath(self));
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     LanguageProject_setId(self, projectId);
@@ -109,21 +165,21 @@ fn LanguageProject_free(LanguageProject *self) {
         BuildTarget_free(LanguageProject_targets(self)[index]);
     ProjectConfiguration_free(LanguageProject_configuration(self));
     LanguageProject_setConfiguration(self, nullptr);
-    free(LanguageProject_targets(self));
+    MemoryArena_free(Language_arena(), LanguageProject_targets(self));
     LanguageProject_setTargets(self, nullptr);
-    free(LanguageProject_files(self));
+    MemoryArena_free(Language_arena(), LanguageProject_files(self));
     LanguageProject_setFiles(self, nullptr);
-    free(LanguageProject_rootPath(self));
+    MemoryArena_free(Language_arena(), LanguageProject_rootPath(self));
     LanguageProject_setRootPath(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 const ProjectFile *LanguageProject_findFile(const LanguageProject *self,
-                                             const char *relativePath) {
+                                             string relativePath) {
     if (self == nullptr || relativePath == nullptr)
         return nullptr;
     for (bytes index = 0u; index < LanguageProject_fileCount(self); ++index)
-        if (strcmp(ProjectFile_getRelativePath(LanguageProject_files(self)[index]), relativePath) == 0)
+        if (string_equals(ProjectFile_getRelativePath(LanguageProject_files(self)[index]), relativePath))
             return LanguageProject_files(self)[index];
     return nullptr;
 }
@@ -137,9 +193,9 @@ const ProjectFile *LanguageProject_findFileById(const LanguageProject *self, u64
 }
 
 const ProjectFile *LanguageProject_addFile(LanguageProject *self,
-                                           const char *relativePath,
+                                           string relativePath,
                                            ProjectFileKind kind,
-                                           const char *languageId) {
+                                           string languageId) {
     if (self == nullptr || relativePath == nullptr
         || LanguageProject_findFile(self, relativePath) != nullptr) {
         THROW("LanguageProject: rejected invalid or duplicate file path");
@@ -155,7 +211,7 @@ const ProjectFile *LanguageProject_addFile(LanguageProject *self,
             THROW("LanguageProject: file table capacity overflow");
             return nullptr;
         }
-        ProjectFile **grown = realloc(LanguageProject_files(self), capacity * sizeof(ProjectFile*));
+        ProjectFile **grown = MemoryArena_realloc(Language_arena(), LanguageProject_files(self), capacity * sizeof(ProjectFile*));
         if (grown == nullptr) {
             THROW("LanguageProject: allocation failed for %zu file records", capacity);
             return nullptr;
@@ -178,16 +234,16 @@ const ProjectFile *LanguageProject_getFileAt(const LanguageProject *self, bytes 
     return LanguageProject_files(self)[index];
 }
 
-BuildTarget *LanguageProject_findTarget(const LanguageProject *self, const char *name) {
+BuildTarget *LanguageProject_findTarget(const LanguageProject *self, string name) {
     if (self == nullptr || name == nullptr)
         return nullptr;
     for (bytes index = 0u; index < LanguageProject_targetCount(self); ++index)
-        if (strcmp(BuildTarget_getName(LanguageProject_targets(self)[index]), name) == 0)
+        if (string_equals(BuildTarget_getName(LanguageProject_targets(self)[index]), name))
             return LanguageProject_targets(self)[index];
     return nullptr;
 }
-BuildTarget *LanguageProject_addTarget(LanguageProject *self, const char *name,
-                                       const char *languageId) {
+BuildTarget *LanguageProject_addTarget(LanguageProject *self, string name,
+                                       string languageId) {
     if (self == nullptr || name == nullptr || LanguageProject_findTarget(self, name) != nullptr) {
         THROW("LanguageProject: rejected invalid or duplicate build target");
         return nullptr;
@@ -202,7 +258,7 @@ BuildTarget *LanguageProject_addTarget(LanguageProject *self, const char *name,
             THROW("LanguageProject: target table capacity overflow");
             return nullptr;
         }
-        BuildTarget **grown = realloc(LanguageProject_targets(self), capacity * sizeof(BuildTarget*));
+        BuildTarget **grown = MemoryArena_realloc(Language_arena(), LanguageProject_targets(self), capacity * sizeof(BuildTarget*));
         if (grown == nullptr) {
             THROW("LanguageProject: allocation failed for %zu build targets", capacity);
             return nullptr;
@@ -235,7 +291,7 @@ bool LanguageProject_addSourceToTarget(LanguageProject *self, u64 targetId,
     if (target == nullptr || file == nullptr
         || ProjectFile_getKind(file) != PROJECT_FILE_KIND_TEXT
         || (ProjectFile_getLanguageId(file) != nullptr
-            && strcmp(ProjectFile_getLanguageId(file), BuildTarget_getLanguageId(target)) != 0)) {
+            && !string_equals(ProjectFile_getLanguageId(file), BuildTarget_getLanguageId(target)))) {
         THROW("LanguageProject: rejected source membership for target/file identity or language");
         return false;
     }
@@ -274,7 +330,7 @@ u64 LanguageProject_getId(const LanguageProject *self) {
     return self == nullptr ? 0u : LanguageProject_id(self);
 }
 ;;GETTER
-const char *LanguageProject_getRootPath(const LanguageProject *self) {
+string LanguageProject_getRootPath(const LanguageProject *self) {
     return self == nullptr ? nullptr : LanguageProject_rootPath(self);
 }
 ;;GETTER

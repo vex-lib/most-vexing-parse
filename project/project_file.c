@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "project/project_file.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include "re/primitive/vex-string.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -18,18 +19,19 @@
 
 struct ProjectFile {
     u64 id;
-    char *relativePath;
+    utf8 *relativePath;
     ProjectFileKind kind;
-    char *languageId;
+    utf8 *languageId;
     ProjectFileAnalysisStatus status;
 };
 
-static bool pathIsSafeRelative(const char *path) {
-    if (path == nullptr || path[0] == '\0' || path[0] == '/' || strchr(path, '\\') != nullptr
+static bool pathIsSafeRelative(string path) {
+    if (path == nullptr || path[0] == '\0' || path[0] == '/'
+        || string_findChar(path, '\\') != SIZE_MAX
         || (path[0] != '\0' && path[1] == ':'))
         return false;
-    const char *part = path;
-    for (const char *cursor = path;; ++cursor) {
+    string part = path;
+    for (string cursor = path;; ++cursor) {
         if (*cursor != '/' && *cursor != '\0')
             continue;
         bytes length = (bytes) (cursor - part);
@@ -42,55 +44,86 @@ static bool pathIsSafeRelative(const char *path) {
     }
 }
 
-static char *copyString(const char *text) {
+static utf8 *copyString(string text) {
     bytes length = strlen(text);
-    char *copy = malloc(length + 1u);
+    utf8 *copy = MemoryArena_alloc(Language_arena(), 0, length + 1u);
     if (copy != nullptr)
         memcpy(copy, text, length + 1u);
     return copy;
 }
 
 ;;GETTER
-static inline u64 ProjectFile_id(const ProjectFile *self) { return (*self).id; }
+static inline u64 ProjectFile_id(const ProjectFile *self)
+{
+    return (*self).id;
+}
 ;;SETTER
-static inline fn ProjectFile_setId(ProjectFile *self, u64 v) { (*self).id = v; }
+static inline fn ProjectFile_setId(ProjectFile *self, u64 v)
+{
+    (*self).id = v;
+}
 ;;GETTER
-static inline char *ProjectFile_relativePath(const ProjectFile *self) { return (*self).relativePath; }
+static inline utf8 *ProjectFile_relativePath(const ProjectFile *self)
+{
+    return (*self).relativePath;
+}
 ;;SETTER
-static inline fn ProjectFile_setRelativePath(ProjectFile *self, char *v) { (*self).relativePath = v; }
+static inline fn ProjectFile_setRelativePath(ProjectFile *self, utf8 *v)
+{
+    (*self).relativePath = v;
+}
 ;;GETTER
-static inline ProjectFileKind ProjectFile_kind(const ProjectFile *self) { return (*self).kind; }
+static inline ProjectFileKind ProjectFile_kind(const ProjectFile *self)
+{
+    return (*self).kind;
+}
 ;;SETTER
-static inline fn ProjectFile_setKind(ProjectFile *self, ProjectFileKind v) { (*self).kind = v; }
+static inline fn ProjectFile_setKind(ProjectFile *self, ProjectFileKind v)
+{
+    (*self).kind = v;
+}
 ;;GETTER
-static inline char *ProjectFile_languageId(const ProjectFile *self) { return (*self).languageId; }
+static inline utf8 *ProjectFile_languageId(const ProjectFile *self)
+{
+    return (*self).languageId;
+}
 ;;SETTER
-static inline fn ProjectFile_setLanguageId(ProjectFile *self, char *v) { (*self).languageId = v; }
+static inline fn ProjectFile_setLanguageId(ProjectFile *self, utf8 *v)
+{
+    (*self).languageId = v;
+}
 ;;GETTER
-static inline ProjectFileAnalysisStatus ProjectFile_status(const ProjectFile *self) { return (*self).status; }
+static inline ProjectFileAnalysisStatus ProjectFile_status(const ProjectFile *self)
+{
+    return (*self).status;
+}
 ;;SETTER
-static inline fn ProjectFile_setStatus(ProjectFile *self, ProjectFileAnalysisStatus v) { (*self).status = v; }
+static inline fn ProjectFile_setStatus(ProjectFile *self, ProjectFileAnalysisStatus v)
+{
+    (*self).status = v;
+}
 
-ProjectFile *ProjectFile_4(u64 fileId, const char *relativePath,
-                           ProjectFileKind kind, const char *languageId) {
+ProjectFile *ProjectFile_4(u64 fileId, string relativePath,
+                           ProjectFileKind kind, string languageId) {
     if (fileId == 0u || !pathIsSafeRelative(relativePath)
         || kind < PROJECT_FILE_KIND_TEXT || kind > PROJECT_FILE_KIND_ASSET
         || (languageId != nullptr && languageId[0] == '\0')) {
         THROW("ProjectFile: rejected invalid identity, path, kind or language id");
         return nullptr;
     }
-    ProjectFile *self = calloc(1u, sizeof *self);
+    ProjectFile *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("ProjectFile: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     ProjectFile_setRelativePath(self, copyString(relativePath));
     ProjectFile_setLanguageId(self, languageId == nullptr ? nullptr : copyString(languageId));
     if (ProjectFile_relativePath(self) == nullptr || (languageId != nullptr && ProjectFile_languageId(self) == nullptr)) {
         THROW("ProjectFile: allocation failed while copying metadata");
-        free(ProjectFile_relativePath(self));
-        free(ProjectFile_languageId(self));
-        free(self);
+        MemoryArena_free(Language_arena(), ProjectFile_relativePath(self));
+        MemoryArena_free(Language_arena(), ProjectFile_languageId(self));
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     ProjectFile_setId(self, fileId);
@@ -102,17 +135,20 @@ ProjectFile *ProjectFile_4(u64 fileId, const char *relativePath,
 
 fn ProjectFile_free(ProjectFile *self) {
     if (self != nullptr) {
-        free(ProjectFile_relativePath(self));
+        MemoryArena_free(Language_arena(), ProjectFile_relativePath(self));
         ProjectFile_setRelativePath(self, nullptr);
-        free(ProjectFile_languageId(self));
+        MemoryArena_free(Language_arena(), ProjectFile_languageId(self));
         ProjectFile_setLanguageId(self, nullptr);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
 ;;GETTER
-u64 ProjectFile_getId(const ProjectFile *self) { return self == nullptr ? 0u : ProjectFile_id(self); }
+u64 ProjectFile_getId(const ProjectFile *self)
+{
+    return self == nullptr ? 0u : ProjectFile_id(self);
+}
 ;;GETTER
-const char *ProjectFile_getRelativePath(const ProjectFile *self) {
+string ProjectFile_getRelativePath(const ProjectFile *self) {
     return self == nullptr ? nullptr : ProjectFile_relativePath(self);
 }
 ;;GETTER
@@ -120,7 +156,7 @@ ProjectFileKind ProjectFile_getKind(const ProjectFile *self) {
     return self == nullptr ? PROJECT_FILE_KIND_TEXT : ProjectFile_kind(self);
 }
 ;;GETTER
-const char *ProjectFile_getLanguageId(const ProjectFile *self) {
+string ProjectFile_getLanguageId(const ProjectFile *self) {
     return self == nullptr ? nullptr : ProjectFile_languageId(self);
 }
 ;;GETTER

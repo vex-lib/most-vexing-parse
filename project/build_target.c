@@ -1,6 +1,6 @@
 #include "vex.h"
 #include "project/build_target.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -18,29 +18,29 @@
 
 struct BuildTarget {
     u64 id;
-    char *name;
-    char *languageId;
+    utf8 *name;
+    utf8 *languageId;
     u64 *sourceFileIds;
     bytes sourceCount;
     bytes sourceCapacity;
     u64 *dependencyIds;
     bytes dependencyCount;
     bytes dependencyCapacity;
-    char **compilerOptions;
+    utf8 **compilerOptions;
     bytes compilerOptionCount;
     bytes compilerOptionCapacity;
 };
 
-static char *copyText(const char *text) {
+static utf8 *copyText(string text) {
     bytes length = strlen(text);
-    char *copy = malloc(length + 1u);
+    utf8 *copy = MemoryArena_alloc(Language_arena(), 0, length + 1u);
     if (copy != nullptr)
         memcpy(copy, text, length + 1u);
     return copy;
 }
 
 static bool reserveIds(u64 **items, bytes *capacity, bytes count,
-                       const char *owner) {
+                       string owner) {
     if (count < *capacity)
         return true;
     bytes next = *capacity == 0u ? 8u : *capacity * 2u;
@@ -48,7 +48,7 @@ static bool reserveIds(u64 **items, bytes *capacity, bytes count,
         THROW("BuildTarget: %s vector capacity overflow", owner);
         return false;
     }
-    u64 *grown = realloc(*items, next * sizeof(u64));
+    u64 *grown = MemoryArena_realloc(Language_arena(), *items, next * sizeof(u64));
     if (grown == nullptr) {
         THROW("BuildTarget: allocation failed for %s capacity %zu", owner, next);
         return false;
@@ -59,7 +59,7 @@ static bool reserveIds(u64 **items, bytes *capacity, bytes count,
 }
 
 static bool appendId(u64 **items, bytes *count, bytes *capacity,
-                     u64 id, const char *owner) {
+                     u64 id, string owner) {
     if (id == 0u) {
         THROW("BuildTarget: rejected zero %s identity", owner);
         return false;
@@ -77,73 +77,146 @@ static bool appendId(u64 **items, bytes *count, bytes *capacity,
 }
 
 ;;GETTER
-static inline u64 BuildTarget_id(const BuildTarget *self) { return (*self).id; }
+static inline u64 BuildTarget_id(const BuildTarget *self)
+{
+    return (*self).id;
+}
 ;;SETTER
-static inline fn BuildTarget_setId(BuildTarget *self, u64 v) { (*self).id = v; }
+static inline fn BuildTarget_setId(BuildTarget *self, u64 v)
+{
+    (*self).id = v;
+}
 ;;GETTER
-static inline char *BuildTarget_name(const BuildTarget *self) { return (*self).name; }
+static inline utf8 *BuildTarget_name(const BuildTarget *self)
+{
+    return (*self).name;
+}
 ;;SETTER
-static inline fn BuildTarget_setName(BuildTarget *self, char *v) { (*self).name = v; }
+static inline fn BuildTarget_setName(BuildTarget *self, utf8 *v)
+{
+    (*self).name = v;
+}
 ;;GETTER
-static inline char *BuildTarget_languageId(const BuildTarget *self) { return (*self).languageId; }
+static inline utf8 *BuildTarget_languageId(const BuildTarget *self)
+{
+    return (*self).languageId;
+}
 ;;SETTER
-static inline fn BuildTarget_setLanguageId(BuildTarget *self, char *v) { (*self).languageId = v; }
+static inline fn BuildTarget_setLanguageId(BuildTarget *self, utf8 *v)
+{
+    (*self).languageId = v;
+}
 ;;GETTER
-static inline u64 *BuildTarget_sourceFileIds(const BuildTarget *self) { return (*self).sourceFileIds; }
+static inline u64 *BuildTarget_sourceFileIds(const BuildTarget *self)
+{
+    return (*self).sourceFileIds;
+}
 ;;SETTER
-static inline fn BuildTarget_setSourceFileIds(BuildTarget *self, u64 *v) { (*self).sourceFileIds = v; }
+static inline fn BuildTarget_setSourceFileIds(BuildTarget *self, u64 *v)
+{
+    (*self).sourceFileIds = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_sourceCount(const BuildTarget *self) { return (*self).sourceCount; }
+static inline bytes BuildTarget_sourceCount(const BuildTarget *self)
+{
+    return (*self).sourceCount;
+}
 ;;SETTER
-static inline fn BuildTarget_setSourceCount(BuildTarget *self, bytes v) { (*self).sourceCount = v; }
+static inline fn BuildTarget_setSourceCount(BuildTarget *self, bytes v)
+{
+    (*self).sourceCount = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_sourceCapacity(const BuildTarget *self) { return (*self).sourceCapacity; }
+static inline bytes BuildTarget_sourceCapacity(const BuildTarget *self)
+{
+    return (*self).sourceCapacity;
+}
 ;;SETTER
-static inline fn BuildTarget_setSourceCapacity(BuildTarget *self, bytes v) { (*self).sourceCapacity = v; }
+static inline fn BuildTarget_setSourceCapacity(BuildTarget *self, bytes v)
+{
+    (*self).sourceCapacity = v;
+}
 ;;GETTER
-static inline u64 *BuildTarget_dependencyIds(const BuildTarget *self) { return (*self).dependencyIds; }
+static inline u64 *BuildTarget_dependencyIds(const BuildTarget *self)
+{
+    return (*self).dependencyIds;
+}
 ;;SETTER
-static inline fn BuildTarget_setDependencyIds(BuildTarget *self, u64 *v) { (*self).dependencyIds = v; }
+static inline fn BuildTarget_setDependencyIds(BuildTarget *self, u64 *v)
+{
+    (*self).dependencyIds = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_dependencyCount(const BuildTarget *self) { return (*self).dependencyCount; }
+static inline bytes BuildTarget_dependencyCount(const BuildTarget *self)
+{
+    return (*self).dependencyCount;
+}
 ;;SETTER
-static inline fn BuildTarget_setDependencyCount(BuildTarget *self, bytes v) { (*self).dependencyCount = v; }
+static inline fn BuildTarget_setDependencyCount(BuildTarget *self, bytes v)
+{
+    (*self).dependencyCount = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_dependencyCapacity(const BuildTarget *self) { return (*self).dependencyCapacity; }
+static inline bytes BuildTarget_dependencyCapacity(const BuildTarget *self)
+{
+    return (*self).dependencyCapacity;
+}
 ;;SETTER
-static inline fn BuildTarget_setDependencyCapacity(BuildTarget *self, bytes v) { (*self).dependencyCapacity = v; }
+static inline fn BuildTarget_setDependencyCapacity(BuildTarget *self, bytes v)
+{
+    (*self).dependencyCapacity = v;
+}
 ;;GETTER
-static inline char **BuildTarget_compilerOptions(const BuildTarget *self) { return (*self).compilerOptions; }
+static inline utf8 **BuildTarget_compilerOptions(const BuildTarget *self)
+{
+    return (*self).compilerOptions;
+}
 ;;SETTER
-static inline fn BuildTarget_setCompilerOptions(BuildTarget *self, char **v) { (*self).compilerOptions = v; }
+static inline fn BuildTarget_setCompilerOptions(BuildTarget *self, utf8 **v)
+{
+    (*self).compilerOptions = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_compilerOptionCount(const BuildTarget *self) { return (*self).compilerOptionCount; }
+static inline bytes BuildTarget_compilerOptionCount(const BuildTarget *self)
+{
+    return (*self).compilerOptionCount;
+}
 ;;SETTER
-static inline fn BuildTarget_setCompilerOptionCount(BuildTarget *self, bytes v) { (*self).compilerOptionCount = v; }
+static inline fn BuildTarget_setCompilerOptionCount(BuildTarget *self, bytes v)
+{
+    (*self).compilerOptionCount = v;
+}
 ;;GETTER
-static inline bytes BuildTarget_compilerOptionCapacity(const BuildTarget *self) { return (*self).compilerOptionCapacity; }
+static inline bytes BuildTarget_compilerOptionCapacity(const BuildTarget *self)
+{
+    return (*self).compilerOptionCapacity;
+}
 ;;SETTER
-static inline fn BuildTarget_setCompilerOptionCapacity(BuildTarget *self, bytes v) { (*self).compilerOptionCapacity = v; }
+static inline fn BuildTarget_setCompilerOptionCapacity(BuildTarget *self, bytes v)
+{
+    (*self).compilerOptionCapacity = v;
+}
 
-BuildTarget *BuildTarget_3(u64 targetId, const char *name,
-                           const char *languageId) {
+BuildTarget *BuildTarget_3(u64 targetId, string name,
+                           string languageId) {
     if (targetId == 0u || name == nullptr || name[0] == '\0'
         || languageId == nullptr || languageId[0] == '\0') {
         THROW("BuildTarget: rejected invalid identity, name or language id");
         return nullptr;
     }
-    BuildTarget *self = calloc(1u, sizeof *self);
+    BuildTarget *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("BuildTarget: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     BuildTarget_setName(self, copyText(name));
     BuildTarget_setLanguageId(self, copyText(languageId));
     if (BuildTarget_name(self) == nullptr || BuildTarget_languageId(self) == nullptr) {
         THROW("BuildTarget: allocation failed while copying metadata");
-        free(BuildTarget_name(self));
-        free(BuildTarget_languageId(self));
-        free(self);
+        MemoryArena_free(Language_arena(), BuildTarget_name(self));
+        MemoryArena_free(Language_arena(), BuildTarget_languageId(self));
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     BuildTarget_setId(self, targetId);
@@ -154,18 +227,18 @@ fn BuildTarget_free(BuildTarget *self) {
     if (self == nullptr)
         return;
     for (bytes index = 0u; index < BuildTarget_compilerOptionCount(self); ++index)
-        free(BuildTarget_compilerOptions(self)[index]);
-    free(BuildTarget_compilerOptions(self));
+        MemoryArena_free(Language_arena(), BuildTarget_compilerOptions(self)[index]);
+    MemoryArena_free(Language_arena(), BuildTarget_compilerOptions(self));
     BuildTarget_setCompilerOptions(self, nullptr);
-    free(BuildTarget_sourceFileIds(self));
+    MemoryArena_free(Language_arena(), BuildTarget_sourceFileIds(self));
     BuildTarget_setSourceFileIds(self, nullptr);
-    free(BuildTarget_dependencyIds(self));
+    MemoryArena_free(Language_arena(), BuildTarget_dependencyIds(self));
     BuildTarget_setDependencyIds(self, nullptr);
-    free(BuildTarget_name(self));
+    MemoryArena_free(Language_arena(), BuildTarget_name(self));
     BuildTarget_setName(self, nullptr);
-    free(BuildTarget_languageId(self));
+    MemoryArena_free(Language_arena(), BuildTarget_languageId(self));
     BuildTarget_setLanguageId(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 bool BuildTarget_addSourceFile(BuildTarget *self, u64 fileId) {
@@ -196,7 +269,7 @@ bool BuildTarget_addDependency(BuildTarget *self, u64 targetId) {
     BuildTarget_setDependencyCapacity(self, cap);
     return ok;
 }
-bool BuildTarget_addCompilerOption(BuildTarget *self, const char *option) {
+bool BuildTarget_addCompilerOption(BuildTarget *self, string option) {
     if (self == nullptr || option == nullptr || option[0] == '\0') {
         THROW("BuildTarget: rejected null or empty compiler option");
         return false;
@@ -204,11 +277,11 @@ bool BuildTarget_addCompilerOption(BuildTarget *self, const char *option) {
     bytes capacity = BuildTarget_compilerOptionCapacity(self);
     if (BuildTarget_compilerOptionCount(self) == capacity) {
         bytes next = capacity == 0u ? 8u : capacity * 2u;
-        if (next < capacity || next > SIZE_MAX / sizeof(char*)) {
+        if (next < capacity || next > SIZE_MAX / sizeof(utf8*)) {
             THROW("BuildTarget: compiler-option capacity overflow");
             return false;
         }
-        char **grown = realloc(BuildTarget_compilerOptions(self), next * sizeof(char*));
+        utf8 **grown = MemoryArena_realloc(Language_arena(), BuildTarget_compilerOptions(self), next * sizeof(utf8*));
         if (grown == nullptr) {
             THROW("BuildTarget: allocation failed for %zu compiler options", next);
             return false;
@@ -216,7 +289,7 @@ bool BuildTarget_addCompilerOption(BuildTarget *self, const char *option) {
         BuildTarget_setCompilerOptions(self, grown);
         BuildTarget_setCompilerOptionCapacity(self, next);
     }
-    char *copy = copyText(option);
+    utf8 *copy = copyText(option);
     if (copy == nullptr) {
         THROW("BuildTarget: allocation failed copying compiler option");
         return false;
@@ -226,11 +299,17 @@ bool BuildTarget_addCompilerOption(BuildTarget *self, const char *option) {
     return true;
 }
 ;;GETTER
-u64 BuildTarget_getId(const BuildTarget *self) { return self == nullptr ? 0u : BuildTarget_id(self); }
+u64 BuildTarget_getId(const BuildTarget *self)
+{
+    return self == nullptr ? 0u : BuildTarget_id(self);
+}
 ;;GETTER
-const char *BuildTarget_getName(const BuildTarget *self) { return self == nullptr ? nullptr : BuildTarget_name(self); }
+string BuildTarget_getName(const BuildTarget *self)
+{
+    return self == nullptr ? nullptr : BuildTarget_name(self);
+}
 ;;GETTER
-const char *BuildTarget_getLanguageId(const BuildTarget *self) {
+string BuildTarget_getLanguageId(const BuildTarget *self) {
     return self == nullptr ? nullptr : BuildTarget_languageId(self);
 }
 ;;GETTER
@@ -251,7 +330,7 @@ u64 BuildTarget_getDependencyAt(const BuildTarget *self, bytes index) {
 bytes BuildTarget_getCompilerOptionCount(const BuildTarget *self) {
     return self == nullptr ? 0u : BuildTarget_compilerOptionCount(self);
 }
-const char *BuildTarget_getCompilerOptionAt(const BuildTarget *self, bytes index) {
+string BuildTarget_getCompilerOptionAt(const BuildTarget *self, bytes index) {
     return self == nullptr || index >= BuildTarget_compilerOptionCount(self)
         ? nullptr : BuildTarget_compilerOptions(self)[index];
 }

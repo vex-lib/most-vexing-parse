@@ -1,6 +1,6 @@
 #include "vex.h"
 #include "project/project_configuration.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -16,80 +16,95 @@
  * interpreted here; failed replacement preserves the previous selection. */
 
 struct ProjectConfiguration {
-    char *detectedLanguageId;
-    char *userLanguageId;
+    utf8 *detectedLanguageId;
+    utf8 *userLanguageId;
 };
 
-static char *copyId(const char *languageId) {
+static utf8 *copyId(string languageId) {
     if (languageId == nullptr)
         return nullptr;
     bytes length = strlen(languageId);
     if (length == 0u)
         return nullptr;
-    char *copy = malloc(length + 1u);
+    utf8 *copy = MemoryArena_alloc(Language_arena(), 0, length + 1u);
     if (copy != nullptr)
         memcpy(copy, languageId, length + 1u);
     return copy;
 }
 
-static bool replaceId(char **destination, const char *languageId) {
+static bool replaceId(utf8 **destination, string languageId) {
     if (languageId == nullptr || languageId[0] == '\0') {
         THROW("ProjectConfiguration: rejected empty language id");
         return false;
     }
-    char *copy = copyId(languageId);
+    utf8 *copy = copyId(languageId);
     if (copy == nullptr) {
         THROW("ProjectConfiguration: allocation failed copying language id");
         return false;
     }
-    free(*destination);
+    MemoryArena_free(Language_arena(), *destination);
     *destination = copy;
     return true;
 }
 
 ;;GETTER
-static inline char *ProjectConfiguration_detectedLanguageId(const ProjectConfiguration *self) { return (*self).detectedLanguageId; }
+static inline utf8 *ProjectConfiguration_detectedLanguageId(const ProjectConfiguration *self)
+{
+    return (*self).detectedLanguageId;
+}
 ;;SETTER
-static inline fn ProjectConfiguration_setDetectedLanguageId(ProjectConfiguration *self, char *v) { (*self).detectedLanguageId = v; }
+static inline fn ProjectConfiguration_setDetectedLanguageId(ProjectConfiguration *self, utf8 *v)
+{
+    (*self).detectedLanguageId = v;
+}
 ;;GETTER
-static inline char *ProjectConfiguration_userLanguageId(const ProjectConfiguration *self) { return (*self).userLanguageId; }
+static inline utf8 *ProjectConfiguration_userLanguageId(const ProjectConfiguration *self)
+{
+    return (*self).userLanguageId;
+}
 ;;SETTER
-static inline fn ProjectConfiguration_setUserLanguageId(ProjectConfiguration *self, char *v) { (*self).userLanguageId = v; }
+static inline fn ProjectConfiguration_setUserLanguageId(ProjectConfiguration *self, utf8 *v)
+{
+    (*self).userLanguageId = v;
+}
 
 ProjectConfiguration *ProjectConfiguration_0() {
-    ProjectConfiguration *self = calloc(1u, sizeof *self);
-    if (self == nullptr)
+    ProjectConfiguration *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
+    if (self == nullptr) {
         THROW("ProjectConfiguration: allocation failed");
+        return nullptr;
+    }
+    memset(self, 0, sizeof *self);
     return self;
 }
 fn ProjectConfiguration_free(ProjectConfiguration *self) {
     if (self != nullptr) {
-        free(ProjectConfiguration_detectedLanguageId(self));
+        MemoryArena_free(Language_arena(), ProjectConfiguration_detectedLanguageId(self));
         ProjectConfiguration_setDetectedLanguageId(self, nullptr);
-        free(ProjectConfiguration_userLanguageId(self));
+        MemoryArena_free(Language_arena(), ProjectConfiguration_userLanguageId(self));
         ProjectConfiguration_setUserLanguageId(self, nullptr);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
 bool ProjectConfiguration_setDetectedLanguage(ProjectConfiguration *self,
-                                              const char *languageId) {
+                                              string languageId) {
     if (self == nullptr) {
         THROW("ProjectConfiguration: rejected null detected-language owner");
         return false;
     }
-    char *value = ProjectConfiguration_detectedLanguageId(self);
+    utf8 *value = ProjectConfiguration_detectedLanguageId(self);
     if (!replaceId(&value, languageId))
         return false;
     ProjectConfiguration_setDetectedLanguageId(self, value);
     return true;
 }
 bool ProjectConfiguration_setUserLanguage(ProjectConfiguration *self,
-                                          const char *languageId) {
+                                          string languageId) {
     if (self == nullptr) {
         THROW("ProjectConfiguration: rejected null user-language owner");
         return false;
     }
-    char *value = ProjectConfiguration_userLanguageId(self);
+    utf8 *value = ProjectConfiguration_userLanguageId(self);
     if (!replaceId(&value, languageId))
         return false;
     ProjectConfiguration_setUserLanguageId(self, value);
@@ -97,11 +112,11 @@ bool ProjectConfiguration_setUserLanguage(ProjectConfiguration *self,
 }
 fn ProjectConfiguration_clearUserLanguage(ProjectConfiguration *self) {
     if (self != nullptr) {
-        free(ProjectConfiguration_userLanguageId(self));
+        MemoryArena_free(Language_arena(), ProjectConfiguration_userLanguageId(self));
         ProjectConfiguration_setUserLanguageId(self, nullptr);
     }
 }
-const char *ProjectConfiguration_getLanguageId(const ProjectConfiguration *self) {
+string ProjectConfiguration_getLanguageId(const ProjectConfiguration *self) {
     if (self == nullptr)
         return nullptr;
     return ProjectConfiguration_userLanguageId(self) != nullptr

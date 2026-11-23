@@ -19,13 +19,13 @@ typedef enum ProjectFileAnalysisStatus {
     PROJECT_FILE_ANALYSIS_UNSUPPORTED
 } ProjectFileAnalysisStatus;
 
-ProjectFile *ProjectFile_4(u64 fileId, const char *relativePath,
-                           ProjectFileKind kind, const char *languageId);
+ProjectFile *ProjectFile_4(u64 fileId, string relativePath,
+                           ProjectFileKind kind, string languageId);
 fn ProjectFile_free(ProjectFile *self);
 u64 ProjectFile_getId(const ProjectFile *self);
-const char *ProjectFile_getRelativePath(const ProjectFile *self);
+string ProjectFile_getRelativePath(const ProjectFile *self);
 ProjectFileKind ProjectFile_getKind(const ProjectFile *self);
-const char *ProjectFile_getLanguageId(const ProjectFile *self);
+string ProjectFile_getLanguageId(const ProjectFile *self);
 ProjectFileAnalysisStatus ProjectFile_getAnalysisStatus(const ProjectFile *self);
 bool ProjectFile_setAnalysisStatus(ProjectFile *self, ProjectFileAnalysisStatus status);
 

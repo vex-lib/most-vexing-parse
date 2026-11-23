@@ -14,11 +14,11 @@ typedef enum ConfigurationOrigin {
 ProjectConfiguration *ProjectConfiguration_0();
 fn ProjectConfiguration_free(ProjectConfiguration *self);
 bool ProjectConfiguration_setDetectedLanguage(ProjectConfiguration *self,
-                                              const char *languageId);
+                                              string languageId);
 bool ProjectConfiguration_setUserLanguage(ProjectConfiguration *self,
-                                          const char *languageId);
+                                          string languageId);
 fn ProjectConfiguration_clearUserLanguage(ProjectConfiguration *self);
-const char *ProjectConfiguration_getLanguageId(const ProjectConfiguration *self);
+string ProjectConfiguration_getLanguageId(const ProjectConfiguration *self);
 ConfigurationOrigin ProjectConfiguration_getLanguageOrigin(const ProjectConfiguration *self);
 
 #endif
