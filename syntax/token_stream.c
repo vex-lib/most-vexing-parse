@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "syntax/token_stream.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include <string.h>
 
 ;;DEFINITION
 /** TokenStream owns a checked, coarse-token projection of a LanguageEngine's
@@ -77,29 +78,65 @@ static TokenKind tokenKindForRole(SyntaxRole role) {
 }
 
 ;;GETTER
-static inline TextSnapshot *TokenStream_snapshot(const TokenStream *self) { return (*self).snapshot; }
+static inline TextSnapshot *TokenStream_snapshot(const TokenStream *self)
+{
+    return (*self).snapshot;
+}
 ;;SETTER
-static inline fn TokenStream_setSnapshot(TokenStream *self, TextSnapshot *v) { (*self).snapshot = v; }
+static inline fn TokenStream_setSnapshot(TokenStream *self, TextSnapshot *v)
+{
+    (*self).snapshot = v;
+}
 ;;GETTER
-static inline u64 TokenStream_compilationContextId(const TokenStream *self) { return (*self).compilationContextId; }
+static inline u64 TokenStream_compilationContextId(const TokenStream *self)
+{
+    return (*self).compilationContextId;
+}
 ;;SETTER
-static inline fn TokenStream_setCompilationContextId(TokenStream *self, u64 v) { (*self).compilationContextId = v; }
+static inline fn TokenStream_setCompilationContextId(TokenStream *self, u64 v)
+{
+    (*self).compilationContextId = v;
+}
 ;;GETTER
-static inline Token *TokenStream_tokens(const TokenStream *self) { return (*self).tokens; }
+static inline Token *TokenStream_tokens(const TokenStream *self)
+{
+    return (*self).tokens;
+}
 ;;SETTER
-static inline fn TokenStream_setTokens(TokenStream *self, Token *v) { (*self).tokens = v; }
+static inline fn TokenStream_setTokens(TokenStream *self, Token *v)
+{
+    (*self).tokens = v;
+}
 ;;GETTER
-static inline bytes TokenStream_count(const TokenStream *self) { return (*self).count; }
+static inline bytes TokenStream_count(const TokenStream *self)
+{
+    return (*self).count;
+}
 ;;SETTER
-static inline fn TokenStream_setCount(TokenStream *self, bytes v) { (*self).count = v; }
+static inline fn TokenStream_setCount(TokenStream *self, bytes v)
+{
+    (*self).count = v;
+}
 ;;GETTER
-static inline bytes TokenStream_capacity(const TokenStream *self) { return (*self).capacity; }
+static inline bytes TokenStream_capacity(const TokenStream *self)
+{
+    return (*self).capacity;
+}
 ;;SETTER
-static inline fn TokenStream_setCapacity(TokenStream *self, bytes v) { (*self).capacity = v; }
+static inline fn TokenStream_setCapacity(TokenStream *self, bytes v)
+{
+    (*self).capacity = v;
+}
 ;;GETTER
-static inline bool TokenStream_complete(const TokenStream *self) { return (*self).complete; }
+static inline bool TokenStream_complete(const TokenStream *self)
+{
+    return (*self).complete;
+}
 ;;SETTER
-static inline fn TokenStream_setComplete(TokenStream *self, bool v) { (*self).complete = v; }
+static inline fn TokenStream_setComplete(TokenStream *self, bool v)
+{
+    (*self).complete = v;
+}
 
 static bool append(TokenStream *self, LanguageLexResult result,
                    u64 previousEnd) {
@@ -119,7 +156,7 @@ static bool append(TokenStream *self, LanguageLexResult result,
             THROW("TokenStream: token capacity overflow");
             return false;
         }
-        Token *grown = realloc(TokenStream_tokens(self), next * sizeof(Token));
+        Token *grown = MemoryArena_realloc(Language_arena(), TokenStream_tokens(self), next * sizeof(Token));
         if (grown == nullptr) {
             THROW("TokenStream: allocation failed for %zu tokens", next);
             return false;
@@ -143,13 +180,14 @@ TokenStream *TokenStream_collect(LanguageEngine *engine, TextSnapshot *snapshot)
         THROW("TokenStream: rejected unopened engine or invalid snapshot");
         return nullptr;
     }
-    TokenStream *self = calloc(1u, sizeof *self);
+    TokenStream *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("TokenStream: allocation failed");
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     if (!TextSnapshot_retain(snapshot)) {
-        free(self);
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     TokenStream_setSnapshot(self, snapshot);
@@ -184,9 +222,9 @@ fn TokenStream_free(TokenStream *self) {
         return;
     TextSnapshot_release(TokenStream_snapshot(self));
     TokenStream_setSnapshot(self, nullptr);
-    free(TokenStream_tokens(self));
+    MemoryArena_free(Language_arena(), TokenStream_tokens(self));
     TokenStream_setTokens(self, nullptr);
-    free(self);
+    MemoryArena_free(Language_arena(), self);
 }
 
 u32 TokenStream_getDocumentId(const TokenStream *self) {

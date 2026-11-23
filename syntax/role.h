@@ -3,16 +3,18 @@
 
 #include "vex.h"
 
-// syntax/role.h — the shared SYNTACTIC vocabulary.
-//
-// A role is what the grammar decided about a span, independent of the glyph and
-// independent of colour. `*` can be OPERATOR, POINTER, DEREFERENCE, ADDRESS or
-// CAST_POINTER; `;;INTENTION` is ANNOTATION_SIGIL plus ANNOTATION plus an
-// ANNOTATION_ARGUMENT. Adapters keep their own richer private vocabulary and
-// map onto these names, exactly as they map onto SymbolKind.
-//
-// SyntaxRole_styleKey returns the CORE style key a role paints with by default.
-// An adapter may override with a prefixed key in its own analysis output.
+/**
+ * syntax/role.h, the shared SYNTACTIC vocabulary.
+ *
+ * A role is what the grammar decided about a span, independent of the glyph and
+ * independent of colour. `*` can be OPERATOR, POINTER, DEREFERENCE, ADDRESS or
+ * CAST_POINTER; `;;INTENTION` is ANNOTATION_SIGIL plus ANNOTATION plus an
+ * ANNOTATION_ARGUMENT. Adapters keep their own richer private vocabulary and
+ * map onto these names, exactly as they map onto SymbolKind.
+ *
+ * SyntaxRole_styleKey returns the CORE style key a role paints with by default.
+ * An adapter may override with a prefixed key in its own analysis output.
+ */
 
 typedef enum SyntaxRole {
     SYNTAX_ROLE_NONE = 0,
@@ -60,10 +62,10 @@ typedef enum SyntaxRole {
     SYNTAX_ROLE_IDENTIFIER
 } SyntaxRole;
 
-// Stable spelling of the enum value (for projections and diagnostics).
-const char *SyntaxRole_name(SyntaxRole role);
-// Core style key this role paints with by default; never null.
-const char *SyntaxRole_styleKey(SyntaxRole role);
+/** Stable spelling of the enum value (for projections and diagnostics). */
+string SyntaxRole_name(SyntaxRole role);
+/** Core style key this role paints with by default; never null. */
+string SyntaxRole_styleKey(SyntaxRole role);
 bool SyntaxRole_isValid(SyntaxRole role);
 
 #endif

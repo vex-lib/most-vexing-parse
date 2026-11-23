@@ -40,7 +40,7 @@
  * ============================================================================
  */
 
-static const char *ROLE_NAMES[] = {
+static string ROLE_NAMES[] = {
     "none", "keyword", "type", "type.parameter", "type.argument",
     "function", "method", "constructor", "parameter", "field", "variable",
     "constant", "namespace", "label", "macro", "macro.parameter",
@@ -52,7 +52,7 @@ static const char *ROLE_NAMES[] = {
     "identifier"
 };
 
-static const char *ROLE_KEYS[] = {
+static string ROLE_KEYS[] = {
     "text", "keyword", "type", "type.parameter", "type.argument", "function",
     "method", "constructor", "parameter", "field", "variable", "constant", "namespace",
     "label", "macro", "macro.parameter", "macro.invocation", "annotation",
@@ -63,13 +63,13 @@ static const char *ROLE_KEYS[] = {
     "comment.doc", "inactive", "invalid", "text"
 };
 
-const char *SyntaxRole_name(SyntaxRole role) {
+string SyntaxRole_name(SyntaxRole role) {
     if ((u32) role >= sizeof ROLE_NAMES / sizeof ROLE_NAMES[0])
         return "invalid";
     return ROLE_NAMES[role];
 }
 
-const char *SyntaxRole_styleKey(SyntaxRole role) {
+string SyntaxRole_styleKey(SyntaxRole role) {
     if ((u32) role >= sizeof ROLE_KEYS / sizeof ROLE_KEYS[0])
         return "invalid";
     return ROLE_KEYS[role];

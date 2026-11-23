@@ -8,8 +8,10 @@
 
 typedef struct TokenStream TokenStream;
 
-// Collects one opened engine's lexical output. The stream retains its immutable
-// snapshot and rejects mismatched, overlapping or out-of-bounds spans.
+/**
+ * Collects one opened engine's lexical output. The stream retains its immutable
+ * snapshot and rejects mismatched, overlapping or out-of-bounds spans.
+ */
 TokenStream *TokenStream_collect(LanguageEngine *engine, TextSnapshot *snapshot);
 fn TokenStream_free(TokenStream *self);
 u32 TokenStream_getDocumentId(const TokenStream *self);
