@@ -28,17 +28,17 @@
  * STRUCT FIELDS (Mirroring text/bounded_text.h)
  * ----------------------------------------------------------------------------
  *   BoundedText {
- *     char text[BOUNDED_TEXT_CAPACITY]; // NUL-terminated stored bytes
+ *     utf8 text[BOUNDED_TEXT_CAPACITY]; // NUL-terminated stored bytes
  *     bytes length;                    // stored byte count, excluding NUL
  *     bool truncated;                   // source did not fit
  *   }
  *
  * PRIVATE HELPERS
- *   static bytes copyBytes(char *dst, bytes capacity, const char *src,
+ *   static bytes copyBytes(utf8 *dst, bytes capacity, string src,
  *                           bytes length)
  *     Copy at most capacity-1 bytes, always NUL-terminate, return stored count.
- *   static bytes appendEscaped(char *dst, bytes capacity, bytes at,
- *                               const char *src, bytes length)
+ *   static bytes appendEscaped(utf8 *dst, bytes capacity, bytes at,
+ *                               string src, bytes length)
  *     Append a quoted/escaped rendering, bounded.
  *
  * FUNCTION REGISTRY
@@ -52,7 +52,7 @@
  * ============================================================================
  */
 
-static bytes copyBytes(char *dst, bytes capacity, const char *src, bytes length) {
+static bytes copyBytes(utf8 *dst, bytes capacity, string src, bytes length) {
     if (capacity == 0u)
         return 0u;
     bytes stored = length < capacity - 1u ? length : capacity - 1u;
@@ -62,11 +62,11 @@ static bytes copyBytes(char *dst, bytes capacity, const char *src, bytes length)
     return stored;
 }
 
-static bytes appendEscaped(char *dst, bytes capacity, bytes at,
-                            const char *src, bytes length) {
+static bytes appendEscaped(utf8 *dst, bytes capacity, bytes at,
+                            string src, bytes length) {
     for (bytes i = 0u; i < length && at + 1u < capacity; ++i) {
-        char c = src[i];
-        const char *escape = nullptr;
+        utf8 c = src[i];
+        string escape = nullptr;
         switch (c) {
             case '\n': escape = "\\n"; break;
             case '\t': escape = "\\t"; break;
@@ -86,16 +86,22 @@ static bytes appendEscaped(char *dst, bytes capacity, bytes at,
     return at;
 }
 
-BoundedText BoundedText_0() { return (BoundedText) {0}; }
-BoundedText BoundedText_zero() { return BoundedText_0(); }
+BoundedText BoundedText_0()
+{
+    return (BoundedText) {0};
+}
+BoundedText BoundedText_zero()
+{
+    return BoundedText_0();
+}
 
-BoundedText BoundedText_1(const char *text) {
+BoundedText BoundedText_1(string text) {
     if (text == nullptr)
         return BoundedText_0();
     return BoundedText_2(text, strlen(text));
 }
 
-BoundedText BoundedText_2(const char *text, bytes length) {
+BoundedText BoundedText_2(string text, bytes length) {
     BoundedText self = {0};
     if (text == nullptr || length == 0u)
         return self;
@@ -104,7 +110,7 @@ BoundedText BoundedText_2(const char *text, bytes length) {
     return self;
 }
 
-BoundedText BoundedText_format(const char *format, ...) {
+BoundedText BoundedText_format(string format, ...) {
     BoundedText self = {0};
     if (format == nullptr)
         return self;
@@ -127,7 +133,7 @@ BoundedText BoundedText_format(const char *format, ...) {
 }
 
 ;;GETTER
-const char *BoundedText_getText(const BoundedText *self) {
+string BoundedText_getText(const BoundedText *self) {
     return self == nullptr ? "" : (*self).text;
 }
 
@@ -141,7 +147,7 @@ bool BoundedText_isTruncated(const BoundedText *self) {
     return self == nullptr ? false : (*self).truncated;
 }
 
-bool BoundedText_equals(const BoundedText *self, const char *text) {
+bool BoundedText_equals(const BoundedText *self, string text) {
     if (self == nullptr || text == nullptr)
         return false;
     bytes length = strlen(text);
@@ -151,7 +157,7 @@ bool BoundedText_equals(const BoundedText *self, const char *text) {
 BoundedText BoundedText_toString(const BoundedText *self) {
     if (self == nullptr)
         return BoundedText_1("nullptr");
-    char buffer[BOUNDED_TEXT_CAPACITY];
+    utf8 buffer[BOUNDED_TEXT_CAPACITY];
     bytes at = 0u;
     if (at + 1u < sizeof buffer)
         buffer[at++] = '"';
