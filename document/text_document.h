@@ -6,7 +6,7 @@
 
 typedef struct TextDocument TextDocument;
 
-TextDocument *TextDocument_3(u32 documentId, const char *data, bytes length);
+TextDocument *TextDocument_3(u32 documentId, string data, bytes length);
 #define TextDocument_0 TextDocument_invalid_arity
 #define TextDocument_1 TextDocument_invalid_arity
 #define TextDocument_2 TextDocument_invalid_arity
@@ -19,7 +19,7 @@ TextDocument *TextDocument_3(u32 documentId, const char *data, bytes length);
 #define TextDocument(...) \
     TextDocument_CAT(TextDocument_, TextDocument_NARG(__VA_ARGS__))(__VA_ARGS__)
 fn TextDocument_free(TextDocument *self);
-bool TextDocument_update(TextDocument *self, const char *data, bytes length);
+bool TextDocument_update(TextDocument *self, string data, bytes length);
 TextSnapshot *TextDocument_snapshot(const TextDocument *self);
 u32 TextDocument_getDocumentId(const TextDocument *self);
 u64 TextDocument_getRevision(const TextDocument *self);

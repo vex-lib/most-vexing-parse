@@ -7,6 +7,19 @@
 
 typedef struct LineIndex LineIndex;
 
+/**
+ * Decoded UTF-8 scalar step returned while mapping byte offsets to columns.
+ *
+ * bool valid       - true when the bytes at the cursor form a valid UTF-8 scalar
+ * bytes byteCount  - byte length of the scalar (1..4 when valid)
+ * bytes utf16Units - UTF-16 code unit count (1 for BMP, 2 for supplementary)
+ */
+typedef struct ScalarStep {
+    bool valid;
+    bytes byteCount;
+    bytes utf16Units;
+} ScalarStep;
+
 typedef enum PositionEncoding {
     POSITION_ENCODING_UTF8 = 0,
     POSITION_ENCODING_UTF16,

@@ -1,6 +1,6 @@
 #include "vex.h"
 #include "document/text_snapshot.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
 #include <string.h>
 
 ;;DEFINITION
@@ -18,42 +18,64 @@
 struct TextSnapshot {
     u32 documentId;
     u64 revision;
-    char *bytes;
+    utf8 *bytes;
     bytes length;
     u64 referenceCount;
 };
 
 ;;GETTER
-static inline char *TextSnapshot_bytes(const TextSnapshot *self) { return (*self).bytes; }
+static inline utf8 *TextSnapshot_bytes(const TextSnapshot *self)
+{
+    return (*self).bytes;
+}
 ;;SETTER
-static inline fn TextSnapshot_setBytes(TextSnapshot *self, char *v) { (*self).bytes = v; }
+static inline fn TextSnapshot_setBytes(TextSnapshot *self, utf8 *v)
+{
+    (*self).bytes = v;
+}
 ;;SETTER
-static inline fn TextSnapshot_setDocumentId(TextSnapshot *self, u32 v) { (*self).documentId = v; }
+static inline fn TextSnapshot_setDocumentId(TextSnapshot *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;SETTER
-static inline fn TextSnapshot_setRevision(TextSnapshot *self, u64 v) { (*self).revision = v; }
+static inline fn TextSnapshot_setRevision(TextSnapshot *self, u64 v)
+{
+    (*self).revision = v;
+}
 ;;SETTER
-static inline fn TextSnapshot_setLength(TextSnapshot *self, bytes v) { (*self).length = v; }
+static inline fn TextSnapshot_setLength(TextSnapshot *self, bytes v)
+{
+    (*self).length = v;
+}
 ;;GETTER
-static inline u64 TextSnapshot_referenceCount(const TextSnapshot *self) { return (*self).referenceCount; }
+static inline u64 TextSnapshot_referenceCount(const TextSnapshot *self)
+{
+    return (*self).referenceCount;
+}
 ;;SETTER
-static inline fn TextSnapshot_setReferenceCount(TextSnapshot *self, u64 v) { (*self).referenceCount = v; }
+static inline fn TextSnapshot_setReferenceCount(TextSnapshot *self, u64 v)
+{
+    (*self).referenceCount = v;
+}
 
 TextSnapshot *TextSnapshot_4(u32 documentId, u64 revision,
-                             const char *data, bytes length) {
+                             string data, bytes length) {
     if (documentId == 0u || revision == 0u || (data == nullptr && length != 0u)
         || length == SIZE_MAX) {
         THROW("TextSnapshot: rejected invalid identity or byte span");
         return nullptr;
     }
-    TextSnapshot *self = calloc(1u, sizeof *self);
+    TextSnapshot *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("TextSnapshot: allocation failed for snapshot metadata");
         return nullptr;
     }
-    TextSnapshot_setBytes(self, malloc(length + 1u));
+    memset(self, 0, sizeof *self);
+    TextSnapshot_setBytes(self, MemoryArena_alloc(Language_arena(), 0, length + 1u));
     if (TextSnapshot_bytes(self) == nullptr) {
         THROW("TextSnapshot: allocation failed for %zu source bytes", length);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     if (length != 0u)
@@ -75,12 +97,15 @@ fn TextSnapshot_release(TextSnapshot *self) {
     }
     TextSnapshot_setReferenceCount(self, TextSnapshot_referenceCount(self) - 1u);
     if (TextSnapshot_referenceCount(self) == 0u) {
-        free(TextSnapshot_bytes(self));
+        MemoryArena_free(Language_arena(), TextSnapshot_bytes(self));
         TextSnapshot_setBytes(self, nullptr);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
-fn TextSnapshot_free(TextSnapshot *self) { TextSnapshot_release(self); }
+fn TextSnapshot_free(TextSnapshot *self)
+{
+    TextSnapshot_release(self);
+}
 bool TextSnapshot_retain(TextSnapshot *self) {
     if (self == nullptr || TextSnapshot_referenceCount(self) == 0u
         || TextSnapshot_referenceCount(self) == UINT64_MAX) {
@@ -99,7 +124,7 @@ u64 TextSnapshot_getRevision(const TextSnapshot *self) {
     return self == nullptr ? 0u : (*self).revision;
 }
 ;;GETTER
-const char *TextSnapshot_getBytes(const TextSnapshot *self) {
+string TextSnapshot_getBytes(const TextSnapshot *self) {
     return self == nullptr ? nullptr : (*self).bytes;
 }
 ;;GETTER

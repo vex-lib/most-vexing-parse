@@ -6,7 +6,7 @@
 typedef struct TextSnapshot TextSnapshot;
 
 TextSnapshot *TextSnapshot_4(u32 documentId, u64 revision,
-                            const char *data, bytes length);
+                            string data, bytes length);
 #define TextSnapshot_0 TextSnapshot_invalid_arity
 #define TextSnapshot_1 TextSnapshot_invalid_arity
 #define TextSnapshot_2 TextSnapshot_invalid_arity
@@ -24,7 +24,7 @@ bool TextSnapshot_retain(TextSnapshot *self);
 fn TextSnapshot_release(TextSnapshot *self);
 u32 TextSnapshot_getDocumentId(const TextSnapshot *self);
 u64 TextSnapshot_getRevision(const TextSnapshot *self);
-const char *TextSnapshot_getBytes(const TextSnapshot *self);
+string TextSnapshot_getBytes(const TextSnapshot *self);
 bytes TextSnapshot_getLength(const TextSnapshot *self);
 u64 TextSnapshot_getReferenceCount(const TextSnapshot *self);
 

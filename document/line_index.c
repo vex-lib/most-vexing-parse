@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "document/line_index.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include <string.h>
 
 ;;DEFINITION
 /** LineIndex stores line starts for one retained immutable TextSnapshot and
@@ -21,12 +22,6 @@ struct LineIndex {
     bytes *lineStarts;
     bytes lineCount;
 };
-
-typedef struct ScalarStep {
-    bool valid;
-    bytes byteCount;
-    bytes utf16Units;
-} ScalarStep;
 
 static ScalarStep decodeScalar(const u8 *data, bytes length, bytes at) {
     u8 lead = data[at];
@@ -62,23 +57,41 @@ static ScalarStep decodeScalar(const u8 *data, bytes length, bytes at) {
 }
 
 ;;GETTER
-static inline TextSnapshot *LineIndex_snapshot(const LineIndex *self) { return (*self).snapshot; }
+static inline TextSnapshot *LineIndex_snapshot(const LineIndex *self)
+{
+    return (*self).snapshot;
+}
 ;;SETTER
-static inline fn LineIndex_setSnapshot(LineIndex *self, TextSnapshot *v) { (*self).snapshot = v; }
+static inline fn LineIndex_setSnapshot(LineIndex *self, TextSnapshot *v)
+{
+    (*self).snapshot = v;
+}
 ;;GETTER
-static inline bytes *LineIndex_lineStarts(const LineIndex *self) { return (*self).lineStarts; }
+static inline bytes *LineIndex_lineStarts(const LineIndex *self)
+{
+    return (*self).lineStarts;
+}
 ;;SETTER
-static inline fn LineIndex_setLineStarts(LineIndex *self, bytes *v) { (*self).lineStarts = v; }
+static inline fn LineIndex_setLineStarts(LineIndex *self, bytes *v)
+{
+    (*self).lineStarts = v;
+}
 ;;GETTER
-static inline bytes LineIndex_lineCount(const LineIndex *self) { return (*self).lineCount; }
+static inline bytes LineIndex_lineCount(const LineIndex *self)
+{
+    return (*self).lineCount;
+}
 ;;SETTER
-static inline fn LineIndex_setLineCount(LineIndex *self, bytes v) { (*self).lineCount = v; }
+static inline fn LineIndex_setLineCount(LineIndex *self, bytes v)
+{
+    (*self).lineCount = v;
+}
 
 LineIndex *LineIndex_1(TextSnapshot *snapshot) {
     if (snapshot == nullptr || !TextSnapshot_retain(snapshot))
         return nullptr;
     bytes length = TextSnapshot_getLength(snapshot);
-    const char *data = TextSnapshot_getBytes(snapshot);
+    string data = TextSnapshot_getBytes(snapshot);
     bytes lineCount = 1u;
     for (bytes index = 0u; index < length; ++index)
         if (data[index] == '\n')
@@ -88,17 +101,18 @@ LineIndex *LineIndex_1(TextSnapshot *snapshot) {
         TextSnapshot_free(snapshot);
         return nullptr;
     }
-    LineIndex *self = calloc(1u, sizeof *self);
+    LineIndex *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("LineIndex: allocation failed for metadata");
         TextSnapshot_free(snapshot);
         return nullptr;
     }
-    LineIndex_setLineStarts(self, malloc(lineCount * sizeof(bytes)));
+    memset(self, 0, sizeof *self);
+    LineIndex_setLineStarts(self, MemoryArena_alloc(Language_arena(), 0, lineCount * sizeof(bytes)));
     if (LineIndex_lineStarts(self) == nullptr) {
         THROW("LineIndex: allocation failed for %zu line starts", lineCount);
         TextSnapshot_free(snapshot);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
         return nullptr;
     }
     LineIndex_setSnapshot(self, snapshot);
@@ -111,14 +125,17 @@ LineIndex *LineIndex_1(TextSnapshot *snapshot) {
     return self;
 }
 
-LineIndex *LineIndex_zero() { return nullptr; }
+LineIndex *LineIndex_zero()
+{
+    return nullptr;
+}
 fn LineIndex_free(LineIndex *self) {
     if (self != nullptr) {
         TextSnapshot_free(LineIndex_snapshot(self));
         LineIndex_setSnapshot(self, nullptr);
-        free(LineIndex_lineStarts(self));
+        MemoryArena_free(Language_arena(), LineIndex_lineStarts(self));
         LineIndex_setLineStarts(self, nullptr);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
 
@@ -130,7 +147,7 @@ SourcePosition LineIndex_positionAtByte(const LineIndex *self, bytes byteOffset,
         THROW("LineIndex: rejected byte offset or position encoding");
         return SourcePosition_zero();
     }
-    const char *source = TextSnapshot_getBytes(LineIndex_snapshot(self));
+    string source = TextSnapshot_getBytes(LineIndex_snapshot(self));
     bytes length = TextSnapshot_getLength(LineIndex_snapshot(self));
     bytes low = 0u;
     bytes high = LineIndex_lineCount(self);

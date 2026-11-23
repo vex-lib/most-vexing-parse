@@ -1,6 +1,7 @@
 #include "vex.h"
 #include "document/text_document.h"
-#include <stdlib.h>
+#include "nio/language_memory.h"
+#include <string.h>
 
 ;;DEFINITION
 /** TextDocument is an open document's current unsaved text state. Every
@@ -21,19 +22,37 @@ struct TextDocument {
 };
 
 ;;GETTER
-static inline u32 TextDocument_documentId(const TextDocument *self) { return (*self).documentId; }
+static inline u32 TextDocument_documentId(const TextDocument *self)
+{
+    return (*self).documentId;
+}
 ;;SETTER
-static inline fn TextDocument_setDocumentId(TextDocument *self, u32 v) { (*self).documentId = v; }
+static inline fn TextDocument_setDocumentId(TextDocument *self, u32 v)
+{
+    (*self).documentId = v;
+}
 ;;GETTER
-static inline u64 TextDocument_revision(const TextDocument *self) { return (*self).revision; }
+static inline u64 TextDocument_revision(const TextDocument *self)
+{
+    return (*self).revision;
+}
 ;;SETTER
-static inline fn TextDocument_setRevision(TextDocument *self, u64 v) { (*self).revision = v; }
+static inline fn TextDocument_setRevision(TextDocument *self, u64 v)
+{
+    (*self).revision = v;
+}
 ;;GETTER
-static inline TextSnapshot *TextDocument_current(const TextDocument *self) { return (*self).current; }
+static inline TextSnapshot *TextDocument_current(const TextDocument *self)
+{
+    return (*self).current;
+}
 ;;SETTER
-static inline fn TextDocument_setCurrent(TextDocument *self, TextSnapshot *v) { (*self).current = v; }
+static inline fn TextDocument_setCurrent(TextDocument *self, TextSnapshot *v)
+{
+    (*self).current = v;
+}
 
-TextDocument *TextDocument_3(u32 documentId, const char *data, bytes length) {
+TextDocument *TextDocument_3(u32 documentId, string data, bytes length) {
     if (documentId == 0u) {
         THROW("TextDocument: rejected zero document identity");
         return nullptr;
@@ -41,12 +60,13 @@ TextDocument *TextDocument_3(u32 documentId, const char *data, bytes length) {
     TextSnapshot *snapshot = TextSnapshot_4(documentId, 1u, data, length);
     if (snapshot == nullptr)
         return nullptr;
-    TextDocument *self = calloc(1u, sizeof *self);
+    TextDocument *self = MemoryArena_alloc(Language_arena(), 0, sizeof *self);
     if (self == nullptr) {
         THROW("TextDocument: allocation failed");
         TextSnapshot_free(snapshot);
         return nullptr;
     }
+    memset(self, 0, sizeof *self);
     TextDocument_setDocumentId(self, documentId);
     TextDocument_setRevision(self, 1u);
     TextDocument_setCurrent(self, snapshot);
@@ -57,11 +77,11 @@ fn TextDocument_free(TextDocument *self) {
     if (self != nullptr) {
         TextSnapshot_free(TextDocument_current(self));
         TextDocument_setCurrent(self, nullptr);
-        free(self);
+        MemoryArena_free(Language_arena(), self);
     }
 }
 
-bool TextDocument_update(TextDocument *self, const char *data, bytes length) {
+bool TextDocument_update(TextDocument *self, string data, bytes length) {
     if (self == nullptr || (data == nullptr && length != 0u)) {
         THROW("TextDocument: rejected invalid update bytes");
         return false;
