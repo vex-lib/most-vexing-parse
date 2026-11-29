@@ -52,7 +52,7 @@ static i32 functionPointer(i32 (*fn)(i32, i32), i32 left, i32 right) {
 }
 
 i32 corpus(i32 *ptr, Pair *pair, Scalar *scalar) {
-    ;;WHAT("u64")
+    ;;WHAT(u64)
     any tokenCount = ptr;
     i32 first = 2 * *ptr;
     i32 second = *ptr * 2;
