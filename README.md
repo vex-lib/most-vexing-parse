@@ -1,48 +1,51 @@
-# language
+# Most Vexing Parse (`vex/parse`)
 
-R3 syntax, styling, lexical adapter, and project-index layer for Vexgraph (consumed by `semicolon`).
+R3 multi-language 4-pillar parsing engine, semantic index, and build-graph emitter for Vexgraph (consumed by `semicolon` and `b`).
 
 ```bash
-python3 tests/language/run.py
-python3 tests/semicolon/editor/run.py
+cmake --build build --target parse_test && ./build/parse_test
 ```
 
 ## About
 
-`language` defines the language-neutral document, token, styling, syntax, and index contracts used by editor hosts. Its long-term design loads per-language grammars as hot-swappable dylibs via `hotcwap` so adding a language never rebuilds the IDE; today it implements the core value/document/index contracts and a direct C23 lexical adapter statically linked by `semicolon`.
+`most-vexing-parse` (`vex/parse/`) is the single parsing, diagnostics, highlighting, and project-graph layer for Vexgraph. Instead of writing 13 separate one-off lexers or maintaining manual makefiles, it splits parsing into **4 lexer families** and **4 analysis pillars**, then emits `b`-compatible build graphs (`.b/graph.json` or `.smc/.b/graph.json`) and `compile_commands.json` directly from the resolved project index.
 
-## Features
+## Architecture
 
-- **Document and token values (`document/`, `token/`, `semantic/`)**: Immutable revisioned text snapshots, byte-to-line/UTF position indexes, `SourceRange`, `Token`, `Symbol`, and `Reference`.
-- **Styling and diagnostics**: `BoundedText`, `TextStyle` (inherited colors, text attributes, independently colored underline/squiggle/strike), `StyleKeyRegistry`, `SyntaxRole`, `SyntaxSpan`, and `Diagnostic`.
-- **Engine and registry (`lang/`, `syntax/`)**: Callback lexer adapter contract, explicit language-ID registry, and snapshot-bound `TokenStream` validation.
-- **Project model and index (`project/`, `index/`)**: Caller-fed file inventory, language configuration, build targets, versioned per-file symbol/reference staging, and transitive invalidation over caller-supplied dependency edges.
-- **Adapters (`adapters/c23/`, `adapters/c/`, `adapters/diff/`)**:
-  - `C23Lexer`: strict C23 lexical span producer registered as `c23`.
-  - `C23Highlights`: conservative lexical role refinement (types, functions, variables/members, macros/constants, `#include <...>` headers, regular vs doc comments).
-  - `C23InlayHints`: same-snapshot parameter-name labels for simple direct calls.
-  - Unified-diff line classifier (`adapters/diff/`).
+### 4 Analysis Pillars
+
+| Pillar | Directory | Responsibility |
+| :--- | :--- | :--- |
+| 1. Metadata & Graph | `metadata/` | Global `ParseProjectIndex` (directories, files, symbols, cross-file usages, go-to-definition) plus `ParseGraph_emitBGraph` and `ParseGraph_emitCompileCommands` |
+| 2. Sequencing | `sequence/` | Per-file `VarSequence` tracking variable declarations, reads, writes, releases, and memory safety faults (double-free, use-after-free, uninitialized read) |
+| 3. Grammar | `grammar/` | 4-tier `GrammarReport` separating hard compile blockers (`HARD_COMPILE`), runtime misbehavior (`HARD_BEHAVIOR`), prose/idiom suggestions (`SUGGESTIVE`), and naming/spelling metadata (`PROSE_GRAMMAR`) |
+| 4. Highlighting | `highlight/` | `HighlightStream` of language-neutral byte spans (`KEYWORD`, `TYPE`, `FUNCTION`, `VARIABLE`, `STRING`, `NUMBER`, `COMMENT`, `DOC_COMMENT`, `PREPROCESSOR`, `ANNOTATION`, `TAG`, `DIFF_*`) |
+
+### 4 Lexer Families & 13 Adapters
+
+- **`lexer/bracket/` (`BracketLexer`)**: Declarative `BracketLangSpec` driving C, C++, Objective-C, C#, Java, and Rust.
+- **`lexer/tab/` (`TabLexer`)**: Indentation-driven lexer for Python, Visual Basic, and YAML.
+- **`lexer/markup/` (`MarkupLexer`)**: Tag/attribute lexer for HTML and XML.
+- **`lexer/document/` (`DocumentLexer`)**: Structured document lexer for Markdown and unified Diffs.
+
+Every language adapter lives in its own `adapters/<lang>/` folder and registers into `ParseEngine` via `ParseEngine_registerBuiltinAdapters`.
+
+## Collaboration with `b` and `semicolon`
+
+1. `semicolon` scans a workspace directory through `ParseEngine` (updating highlights, 4-tier grammar warnings, and variable sequencing live on edit).
+2. `ParseGraph_emitBGraph(index, ".smc/.b/graph.json")` derives build targets, entry points (`main` as `exe`, libraries as `lib`/`jar`), `-iquote` include directories, and cross-unit link dependencies directly from `ParseProjectIndex`.
+3. `b graph build` / `b graph run` auto-discovers `.smc/.b/graph.json` (or `.b/graph.json`), compiles units through each language's `Adapter.compileUnit` / `Adapter.packTarget`, and invalidates cached objects whenever a source file or any transitive local `#include "..."` header changes.
 
 ## Build and test
 
-From the `worktree/` root:
+Built as `vex_parse` in the workspace root `CMakeLists.txt`:
 
 ```bash
-python3 tests/language/run.py
-python3 tests/semicolon/editor/run.py
+cmake --build build --target parse_test && ./build/parse_test
 ```
-
-Owner tests compile under strict C23 (`-Wall -Wextra -Werror`) in both normal and ASan/UBSan modes on macOS arm64.
-
-## Future
-
-- Register a standalone umbrella build target in `./tools/b`.
-- Add filesystem project discovery, a full C23 parser/AST, semantic resolution, and an automatic invalidation scheduler.
-- Finalize the hot-swappable grammar dylib ABI (`hotcwap` integration) and add LSP transport.
 
 ## Scope and Limitations
 
-- **Lexical only**: `C23Lexer` and `C23Highlights` do not parse, expand macros, or resolve cross-file symbols; `C23InlayHints` covers only simple same-snapshot direct calls.
-- **No filesystem discovery or LSP**: `project/` and `index/` accept caller-fed inventories and dependency edges only.
-- **No umbrella build target yet**: Verified through local owner test runners on macOS arm64; non-macOS platforms are unproven.
-- **Consumer-owned presentation**: Emits syntax roles and byte anchors only; color themes and rendering stay in the host (`semicolon` / `determinant`).
+- **Consumer-owned presentation**: Emits byte spans, diagnostic tiers, and symbol offsets only; terminal/GUI color palettes and rendering live in `semicolon` and `determinant`.
+- **Single-pass structural lexing**: Does not run a full C preprocessor or macro expander; macro-heavy conditional compilation is analyzed lexically.
+- **No direct compiler invocation**: `parse` emits `graph.json` and `compile_commands.json`; executing compilers and packers is owned exclusively by `b`.
