@@ -81,6 +81,7 @@ typedef enum GrammarDiagKind {
 typedef struct GrammarDiagnostic {
     GrammarDiagKind kind;
     GrammarTier tier;
+    ParseConfidence confidence;
     ParseLangId lang;
     ParseLocation loc;
     utf8 message[GRAMMAR_MSG_CAP];

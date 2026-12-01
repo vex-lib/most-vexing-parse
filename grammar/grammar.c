@@ -195,6 +195,24 @@ bool GrammarReport_emit(GrammarReport *report, GrammarDiagKind kind, GrammarTier
     memset(&diags[count], 0, sizeof(GrammarDiagnostic));
     diags[count].kind = kind;
     diags[count].tier = tier;
+    if (kind == GRAMMAR_DIAG_UNBALANCED_BRACES ||
+        kind == GRAMMAR_DIAG_UNBALANCED_PARENS ||
+        kind == GRAMMAR_DIAG_UNBALANCED_BRACKETS ||
+        kind == GRAMMAR_DIAG_UNTERMINATED_STRING ||
+        kind == GRAMMAR_DIAG_UNTERMINATED_COMMENT ||
+        kind == GRAMMAR_DIAG_MIXED_INDENTATION ||
+        kind == GRAMMAR_DIAG_YAML_TAB_INDENT ||
+        kind == GRAMMAR_DIAG_MARKUP_UNCLOSED_TAG ||
+        kind == GRAMMAR_DIAG_MARKUP_MISMATCHED_TAG ||
+        kind == GRAMMAR_DIAG_MARKUP_STRAY_CLOSE ||
+        kind == GRAMMAR_DIAG_MARKUP_UNCLOSED_ANGLE ||
+        kind == GRAMMAR_DIAG_MD_UNCLOSED_FENCE ||
+        kind == GRAMMAR_DIAG_DIFF_MALFORMED_HUNK ||
+        kind == GRAMMAR_DIAG_SPELLING) {
+        diags[count].confidence = PARSE_CONF_LEXICAL;
+    } else {
+        diags[count].confidence = PARSE_CONF_STRUCTURAL;
+    }
     diags[count].lang = lang;
     diags[count].loc = loc;
     GrammarReport_copyText(diags[count].message, GRAMMAR_MSG_CAP, message ? message : GrammarDiagKind_name(kind));
