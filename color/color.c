@@ -90,8 +90,8 @@ ParseTheme ParseTheme_default()
     memset(&t, 0, sizeof(ParseTheme));
     snprintf(t.name, sizeof(t.name), "default");
 
-    t.lineNumberFg = 0x4B5059FFu;
-    t.caretLineNumberFg = 0xA1A3ABFFu;
+    t.lineNumberFg = 0x727885FFu;
+    t.caretLineNumberFg = 0xC6CAD3FFu;
     t.errorFg = 0xFA6675FFu;
     t.warningFg = 0xF2C55CFFu;
     t.suggestiveFg = 0x56A8F5FFu;
@@ -113,8 +113,8 @@ ParseTheme ParseTheme_default()
     (discard) ParseTheme_setSlot(&t, HL_KIND_NUMBER, 0xAAFFAAFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
     (discard) ParseTheme_setSlot(&t, HL_KIND_OPERATOR, 0xFFFFFFFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
     (discard) ParseTheme_setSlot(&t, HL_KIND_PUNCTUATION, 0xFFFFFFFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_BOLD);
-    (discard) ParseTheme_setSlot(&t, HL_KIND_COMMENT, 0x7F7F7FFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
-    (discard) ParseTheme_setSlot(&t, HL_KIND_DOC_COMMENT, 0x5F826BFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_ITALIC);
+    (discard) ParseTheme_setSlot(&t, HL_KIND_COMMENT, 0x9E9E9EFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
+    (discard) ParseTheme_setSlot(&t, HL_KIND_DOC_COMMENT, 0x78A086FFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_ITALIC);
     (discard) ParseTheme_setSlot(&t, HL_KIND_DIRECTIVE, 0xFFFFAAFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
     (discard) ParseTheme_setSlot(&t, HL_KIND_ANNOTATION, 0xFFFFAAFFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_NONE);
     (discard) ParseTheme_setSlot(&t, HL_KIND_HEADING, 0xD5B778FFu, PARSE_COLOR_TRANSPARENT, PARSE_STYLE_BOLD);
