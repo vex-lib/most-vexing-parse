@@ -128,6 +128,7 @@ typedef struct SeqEvent {
  */
 typedef struct SeqDiagnostic {
     SeqDiagKind kind;
+    ParseConfidence confidence;
     u32 varId;
     ParseLocation loc;
     ParseLocation prevLoc;

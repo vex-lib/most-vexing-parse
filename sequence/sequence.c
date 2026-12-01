@@ -407,6 +407,7 @@ bool VarSequence_emitDiag(VarSequence *seq, SeqDiagKind kind, u32 varId,
 
     memset(&diags[count], 0, sizeof(SeqDiagnostic));
     diags[count].kind = kind;
+    diags[count].confidence = PARSE_CONF_STRUCTURAL;
     diags[count].varId = varId;
     diags[count].loc = loc;
     diags[count].prevLoc = prevLoc;
