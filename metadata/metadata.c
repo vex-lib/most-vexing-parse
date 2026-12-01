@@ -1076,3 +1076,254 @@ string ParseUsageKind_name(ParseUsageKind kind)
         default:                      return "unknown";
     }
 }
+
+/**
+ * Resolves a canonical language string (e.g. "c", "java", "rust") to ParseLangId.
+ * @param name language name string
+ * @return matching ParseLangId or PARSE_LANG_UNKNOWN
+ */
+ParseLangId ParseLangId_fromName(string name)
+{
+    if (!name)
+        return PARSE_LANG_UNKNOWN;
+
+    for (u32 id = 1u; id <= (u32) PARSE_LANG_ASSEMBLY; id++) {
+        if (string_equals(ParseLangId_name((ParseLangId) id), name))
+            return (ParseLangId) id;
+    }
+    return PARSE_LANG_UNKNOWN;
+}
+
+/**
+ * Returns the display string name of a ParseConfidence level.
+ * @param conf confidence enum
+ * @return static string name
+ */
+string ParseConfidence_name(ParseConfidence conf)
+{
+    switch (conf) {
+        case PARSE_CONF_LEXICAL:    return "lexical";
+        case PARSE_CONF_STRUCTURAL: return "structural";
+        case PARSE_CONF_COMPILER:   return "compiler";
+        default:                    return "unknown";
+    }
+}
+
+/**
+ * Returns the canonical string tag of a ParseLangVersion.
+ * @param ver language version enum
+ * @return static string tag
+ */
+string ParseLangVersion_name(ParseLangVersion ver)
+{
+    switch (ver) {
+        case PARSE_VER_C89:      return "c89";
+        case PARSE_VER_C99:      return "c99";
+        case PARSE_VER_C11:      return "c11";
+        case PARSE_VER_C17:      return "c17";
+        case PARSE_VER_C23:      return "c23";
+        case PARSE_VER_JAVA8:    return "java8";
+        case PARSE_VER_JAVA14:   return "java14";
+        case PARSE_VER_JAVA16:   return "java16";
+        case PARSE_VER_JAVA17:   return "java17";
+        case PARSE_VER_JAVA21:   return "java21";
+        case PARSE_VER_JAVA25:   return "java25";
+        case PARSE_VER_RUST2015: return "rust2015";
+        case PARSE_VER_RUST2018: return "rust2018";
+        case PARSE_VER_RUST2021: return "rust2021";
+        case PARSE_VER_RUST2024: return "rust2024";
+        default:                 return "auto";
+    }
+}
+
+/**
+ * Parses a canonical version tag string into a ParseLangVersion enum.
+ * @param name version tag string (e.g. "c23", "java25", "rust2024")
+ * @return matching ParseLangVersion or PARSE_VER_AUTO
+ */
+ParseLangVersion ParseLangVersion_fromName(string name)
+{
+    if (!name)
+        return PARSE_VER_AUTO;
+
+    if (string_equals(name, "c89") || string_equals(name, "c90"))
+        return PARSE_VER_C89;
+
+    if (string_equals(name, "c99"))
+        return PARSE_VER_C99;
+
+    if (string_equals(name, "c11"))
+        return PARSE_VER_C11;
+
+    if (string_equals(name, "c17") || string_equals(name, "c18"))
+        return PARSE_VER_C17;
+
+    if (string_equals(name, "c23") || string_equals(name, "gnu23"))
+        return PARSE_VER_C23;
+
+    if (string_equals(name, "java8"))
+        return PARSE_VER_JAVA8;
+
+    if (string_equals(name, "java14"))
+        return PARSE_VER_JAVA14;
+
+    if (string_equals(name, "java16"))
+        return PARSE_VER_JAVA16;
+
+    if (string_equals(name, "java17"))
+        return PARSE_VER_JAVA17;
+
+    if (string_equals(name, "java21"))
+        return PARSE_VER_JAVA21;
+
+    if (string_equals(name, "java25"))
+        return PARSE_VER_JAVA25;
+
+    if (string_equals(name, "rust2015"))
+        return PARSE_VER_RUST2015;
+
+    if (string_equals(name, "rust2018"))
+        return PARSE_VER_RUST2018;
+
+    if (string_equals(name, "rust2021"))
+        return PARSE_VER_RUST2021;
+
+    if (string_equals(name, "rust2024"))
+        return PARSE_VER_RUST2024;
+
+    return PARSE_VER_AUTO;
+}
+
+static bool ParseLangVersion_hasWord(string src, bytes len, string word)
+{
+    if (!src || !word)
+        return false;
+
+    bytes wlen = strlen(word);
+    if (wlen == 0u || len < wlen)
+        return false;
+
+    for (bytes i = 0u; i + wlen <= len; i++) {
+        if (memcmp(src + i, word, wlen) != 0)
+            continue;
+
+        bool leftOk = (i == 0u);
+        if (!leftOk) {
+            u8 l = (u8) src[i - 1u];
+            leftOk = !((l >= (u8) 'a' && l <= (u8) 'z') ||
+                       (l >= (u8) 'A' && l <= (u8) 'Z') ||
+                       (l >= (u8) '0' && l <= (u8) '9') || l == (u8) '_');
+        }
+        bool rightOk = (i + wlen == len);
+        if (!rightOk) {
+            u8 r = (u8) src[i + wlen];
+            rightOk = !((r >= (u8) 'a' && r <= (u8) 'z') ||
+                        (r >= (u8) 'A' && r <= (u8) 'Z') ||
+                        (r >= (u8) '0' && r <= (u8) '9') || r == (u8) '_');
+        }
+        if (leftOk && rightOk)
+            return true;
+    }
+    return false;
+}
+
+static bool ParseLangVersion_hasSubstr(string src, bytes len, string sub)
+{
+    if (!src || !sub)
+        return false;
+
+    bytes slen = strlen(sub);
+    if (slen == 0u || len < slen)
+        return false;
+
+    for (bytes i = 0u; i + slen <= len; i++) {
+        if (memcmp(src + i, sub, slen) == 0)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Auto-detects the language standard / edition / flavor from source content.
+ * @param lang   parsed ParseLangId
+ * @param source source text buffer
+ * @param length byte length of source
+ * @return detected ParseLangVersion, or PARSE_VER_AUTO when unversioned
+ */
+ParseLangVersion ParseLangVersion_detect(ParseLangId lang, string source, bytes length)
+{
+    if (!source || length == 0u)
+        return PARSE_VER_AUTO;
+
+    if (lang == PARSE_LANG_C) {
+        if (ParseLangVersion_hasWord(source, length, "nullptr") ||
+            ParseLangVersion_hasWord(source, length, "constexpr") ||
+            ParseLangVersion_hasWord(source, length, "typeof") ||
+            ParseLangVersion_hasWord(source, length, "typeof_unqual") ||
+            ParseLangVersion_hasSubstr(source, length, "[[") ||
+            ParseLangVersion_hasSubstr(source, length, ";;") ||
+            ParseLangVersion_hasSubstr(source, length, "#embed")) {
+            return PARSE_VER_C23;
+        }
+        if (ParseLangVersion_hasWord(source, length, "_Static_assert") ||
+            ParseLangVersion_hasWord(source, length, "_Generic") ||
+            ParseLangVersion_hasWord(source, length, "_Alignas") ||
+            ParseLangVersion_hasWord(source, length, "_Alignof") ||
+            ParseLangVersion_hasWord(source, length, "_Atomic") ||
+            ParseLangVersion_hasWord(source, length, "_Thread_local") ||
+            ParseLangVersion_hasSubstr(source, length, "<stdatomic.h>")) {
+            return PARSE_VER_C11;
+        }
+        if (ParseLangVersion_hasWord(source, length, "inline") ||
+            ParseLangVersion_hasWord(source, length, "restrict") ||
+            ParseLangVersion_hasWord(source, length, "_Bool") ||
+            ParseLangVersion_hasSubstr(source, length, "<stdint.h>") ||
+            ParseLangVersion_hasSubstr(source, length, "<stdbool.h>") ||
+            ParseLangVersion_hasSubstr(source, length, "//")) {
+            return PARSE_VER_C99;
+        }
+        return PARSE_VER_C89;
+    }
+
+    if (lang == PARSE_LANG_JAVA) {
+        bool hasCompactMain = ParseLangVersion_hasSubstr(source, length, "void main()") &&
+                              !ParseLangVersion_hasWord(source, length, "class");
+        if (hasCompactMain ||
+            ParseLangVersion_hasSubstr(source, length, "import module ") ||
+            ParseLangVersion_hasSubstr(source, length, "IO.println(")) {
+            return PARSE_VER_JAVA25;
+        }
+        if (ParseLangVersion_hasSubstr(source, length, "Thread.ofVirtual") ||
+            ParseLangVersion_hasWord(source, length, "SequencedCollection") ||
+            (ParseLangVersion_hasWord(source, length, "case") &&
+             ParseLangVersion_hasWord(source, length, "when"))) {
+            return PARSE_VER_JAVA21;
+        }
+        if (ParseLangVersion_hasWord(source, length, "sealed") ||
+            ParseLangVersion_hasWord(source, length, "permits")) {
+            return PARSE_VER_JAVA17;
+        }
+        if (ParseLangVersion_hasWord(source, length, "record")) {
+            return PARSE_VER_JAVA16;
+        }
+        if (ParseLangVersion_hasWord(source, length, "yield") ||
+            ParseLangVersion_hasSubstr(source, length, "->")) {
+            return PARSE_VER_JAVA14;
+        }
+        return PARSE_VER_JAVA8;
+    }
+
+    if (lang == PARSE_LANG_RUST) {
+        if (ParseLangVersion_hasWord(source, length, "gen") ||
+            ParseLangVersion_hasSubstr(source, length, "unsafe extern")) {
+            return PARSE_VER_RUST2024;
+        }
+        if (ParseLangVersion_hasSubstr(source, length, "extern crate ") ||
+            ParseLangVersion_hasSubstr(source, length, "try!(")) {
+            return PARSE_VER_RUST2015;
+        }
+        return PARSE_VER_RUST2021;
+    }
+
+    return PARSE_VER_AUTO;
+}

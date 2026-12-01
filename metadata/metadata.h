@@ -53,6 +53,46 @@ typedef enum ParseLangId {
     PARSE_LANG_ASSEMBLY    = 37
 } ParseLangId;
 
+;;CLASSNAME("ParseConfidence")
+
+/**
+ * Explicit confidence level for diagnostics so lexical/structural heuristics
+ * are never mistaken for compiler-verified proofs.
+ *
+ * PARSE_CONF_LEXICAL    - direct token/delimiter observation
+ * PARSE_CONF_STRUCTURAL - single-pass structural/flow heuristic
+ * PARSE_CONF_COMPILER   - verified against an external compiler invocation
+ */
+typedef enum ParseConfidence {
+    PARSE_CONF_LEXICAL    = 1,
+    PARSE_CONF_STRUCTURAL = 2,
+    PARSE_CONF_COMPILER   = 3
+} ParseConfidence;
+
+;;CLASSNAME("ParseLangVersion")
+
+/**
+ * Language standard / edition / flavor identifier.
+ */
+typedef enum ParseLangVersion {
+    PARSE_VER_AUTO      = 0,
+    PARSE_VER_C89       = 10,
+    PARSE_VER_C99       = 11,
+    PARSE_VER_C11       = 12,
+    PARSE_VER_C17       = 13,
+    PARSE_VER_C23       = 14,
+    PARSE_VER_JAVA8     = 20,
+    PARSE_VER_JAVA14    = 21,
+    PARSE_VER_JAVA16    = 22,
+    PARSE_VER_JAVA17    = 23,
+    PARSE_VER_JAVA21    = 24,
+    PARSE_VER_JAVA25    = 25,
+    PARSE_VER_RUST2015  = 30,
+    PARSE_VER_RUST2018  = 31,
+    PARSE_VER_RUST2021  = 32,
+    PARSE_VER_RUST2024  = 33
+} ParseLangVersion;
+
 ;;CLASSNAME("ParseFileKind")
 
 /**
@@ -125,6 +165,7 @@ typedef enum ParseMetaKind {
 #define META_FLAG_MUTABLE        (1u << 15u)
 #define META_FLAG_OBJC_OPTIONAL  (1u << 16u)
 #define META_FLAG_OBJC_REQUIRED  (1u << 17u)
+#define META_FLAG_ENTRY_POINT    (1u << 18u)
 
 ;;CLASSNAME("ParseUsageKind")
 
@@ -328,9 +369,14 @@ u32 ParseProjectIndex_countMetasInFile(const ParseProjectIndex *index, u32 fileI
                                        ParseMetaKind kindFilter);
 
 string ParseLangId_name(ParseLangId lang);
+ParseLangId ParseLangId_fromName(string name);
 ParseLangId ParseLangId_fromPath(string path);
 ParseFileKind ParseFileKind_fromPath(string path);
 string ParseMetaKind_name(ParseMetaKind kind);
 string ParseUsageKind_name(ParseUsageKind kind);
+string ParseConfidence_name(ParseConfidence conf);
+string ParseLangVersion_name(ParseLangVersion ver);
+ParseLangVersion ParseLangVersion_fromName(string name);
+ParseLangVersion ParseLangVersion_detect(ParseLangId lang, string source, bytes length);
 
 #endif
