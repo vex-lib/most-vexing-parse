@@ -65,11 +65,11 @@ static bytes DocumentLexer_emitInlineTag(ParseFileResult *outResult, string sour
         return p + 1u;
 
     (discard) ParseFileResult_addSpan(
-        outResult, (u32) p, (u32) (p + 1u), lineNum, (u32) (p - lineStart) + 1u, HL_KIND_PUNCTUATION);
+        outResult, (u32) p, (u32) (p + 1u), lineNum, (u32) (p - lineStart) + 1u, HL_KIND_TAG);
     bytes s = p + 1u;
     if (s < close && source[s] == '/') {
         (discard) ParseFileResult_addSpan(
-            outResult, (u32) s, (u32) (s + 1u), lineNum, (u32) (s - lineStart) + 1u, HL_KIND_PUNCTUATION);
+            outResult, (u32) s, (u32) (s + 1u), lineNum, (u32) (s - lineStart) + 1u, HL_KIND_TAG);
         s = s + 1u;
     }
 
@@ -82,6 +82,7 @@ static bytes DocumentLexer_emitInlineTag(ParseFileResult *outResult, string sour
             outResult, (u32) nameStart, (u32) s, lineNum, (u32) (nameStart - lineStart) + 1u, HL_KIND_TAG);
     }
 
+    bool afterEq = false;
     while (s < close) {
         u8 ch = (u8) source[s];
         if (ch == (u8) '"' || ch == (u8) '\'') {
@@ -96,6 +97,7 @@ static bytes DocumentLexer_emitInlineTag(ParseFileResult *outResult, string sour
 
             (discard) ParseFileResult_addSpan(
                 outResult, (u32) vStart, (u32) s, lineNum, (u32) (vStart - lineStart) + 1u, HL_KIND_STRING);
+            afterEq = false;
             continue;
         }
         if (DocumentLexer_isTagChar(ch)) {
@@ -104,18 +106,25 @@ static bytes DocumentLexer_emitInlineTag(ParseFileResult *outResult, string sour
                 s = s + 1u;
 
             (discard) ParseFileResult_addSpan(
-                outResult, (u32) aStart, (u32) s, lineNum, (u32) (aStart - lineStart) + 1u, HL_KIND_ATTRIBUTE);
+                outResult, (u32) aStart, (u32) s, lineNum, (u32) (aStart - lineStart) + 1u,
+                afterEq ? HL_KIND_VARIABLE : HL_KIND_ATTRIBUTE);
+            afterEq = false;
             continue;
         }
-        if (ch == (u8) '=' || ch == (u8) '/') {
+        if (ch == (u8) '/') {
             (discard) ParseFileResult_addSpan(
-                outResult, (u32) s, (u32) (s + 1u), lineNum, (u32) (s - lineStart) + 1u, HL_KIND_PUNCTUATION);
+                outResult, (u32) s, (u32) (s + 1u), lineNum, (u32) (s - lineStart) + 1u, HL_KIND_TAG);
+            afterEq = false;
+        } else if (ch == (u8) '=') {
+            (discard) ParseFileResult_addSpan(
+                outResult, (u32) s, (u32) (s + 1u), lineNum, (u32) (s - lineStart) + 1u, HL_KIND_OPERATOR);
+            afterEq = true;
         }
         s = s + 1u;
     }
 
     (discard) ParseFileResult_addSpan(
-        outResult, (u32) close, (u32) (close + 1u), lineNum, (u32) (close - lineStart) + 1u, HL_KIND_PUNCTUATION);
+        outResult, (u32) close, (u32) (close + 1u), lineNum, (u32) (close - lineStart) + 1u, HL_KIND_TAG);
     return close + 1u;
 }
 

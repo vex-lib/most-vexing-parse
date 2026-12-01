@@ -292,14 +292,14 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
         u32 angleLine = lineNum;
         u32 angleCol = colNum;
         (discard) ParseFileResult_addSpan(
-            outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_PUNCTUATION);
+            outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_TAG);
         i = i + 1u;
         colNum = colNum + 1u;
         bool isClosing = false;
         if (i < length && source[i] == '/') {
             isClosing = true;
             (discard) ParseFileResult_addSpan(
-                outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_PUNCTUATION);
+                outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_TAG);
             i = i + 1u;
             colNum = colNum + 1u;
         }
@@ -342,6 +342,7 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
         }
 
         bool selfClosing = false;
+        bool afterEq = false;
         utf8 lastAttr[PARSE_NAME_CAP];
         memset(lastAttr, 0, sizeof(lastAttr));
         while (i < length && source[i] != '>') {
@@ -355,12 +356,13 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
             if (ch == (u8) '/' && i + 1u < length && source[i + 1u] == '>') {
                 selfClosing = true;
                 (discard) ParseFileResult_addSpan(
-                    outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_PUNCTUATION);
+                    outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_TAG);
                 i = i + 1u;
                 colNum = colNum + 1u;
                 break;
             }
             if (ch == (u8) '=') {
+                afterEq = true;
                 (discard) ParseFileResult_addSpan(
                     outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_OPERATOR);
                 i = i + 1u;
@@ -416,6 +418,7 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
                     (discard) ParseProjectIndex_addUsage(index, &usage);
                 }
                 memset(lastAttr, 0, sizeof(lastAttr));
+                afterEq = false;
                 continue;
             }
             if (MarkupLexer_isTagChar(ch)) {
@@ -428,23 +431,26 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
                 }
                 MarkupLexer_copySlice(lastAttr, PARSE_NAME_CAP, source + aStart, i - aStart);
                 (discard) ParseFileResult_addSpan(
-                    outResult, (u32) aStart, (u32) i, aLine, aCol, HL_KIND_ATTRIBUTE);
-
-                ParseMetaEntry attrMeta;
-                memset(&attrMeta, 0, sizeof(ParseMetaEntry));
-                attrMeta.fileId = fileId;
-                attrMeta.dirId = dirId;
-                attrMeta.parentId = tagMetaId;
-                attrMeta.lang = lang;
-                attrMeta.kind = META_KIND_FIELD;
-                attrMeta.flags = META_FLAG_PUBLIC;
-                attrMeta.loc.fileId = fileId;
-                attrMeta.loc.line = aLine;
-                attrMeta.loc.column = aCol;
-                attrMeta.loc.byteStart = (u32) aStart;
-                attrMeta.loc.byteEnd = (u32) i;
-                MarkupLexer_copySlice(attrMeta.name, PARSE_NAME_CAP, lastAttr, strlen(lastAttr));
-                (discard) ParseProjectIndex_addMeta(index, &attrMeta);
+                    outResult, (u32) aStart, (u32) i, aLine, aCol,
+                    afterEq ? HL_KIND_VARIABLE : HL_KIND_ATTRIBUTE);
+                if (!afterEq) {
+                    ParseMetaEntry attrMeta;
+                    memset(&attrMeta, 0, sizeof(ParseMetaEntry));
+                    attrMeta.fileId = fileId;
+                    attrMeta.dirId = dirId;
+                    attrMeta.parentId = tagMetaId;
+                    attrMeta.lang = lang;
+                    attrMeta.kind = META_KIND_FIELD;
+                    attrMeta.flags = META_FLAG_PUBLIC;
+                    attrMeta.loc.fileId = fileId;
+                    attrMeta.loc.line = aLine;
+                    attrMeta.loc.column = aCol;
+                    attrMeta.loc.byteStart = (u32) aStart;
+                    attrMeta.loc.byteEnd = (u32) i;
+                    MarkupLexer_copySlice(attrMeta.name, PARSE_NAME_CAP, lastAttr, strlen(lastAttr));
+                    (discard) ParseProjectIndex_addMeta(index, &attrMeta);
+                }
+                afterEq = false;
                 continue;
             }
             i = i + 1u;
@@ -453,7 +459,7 @@ bool MarkupLexer_parse(const MarkupLangSpec *spec, ParseProjectIndex *index,
 
         if (i < length && source[i] == '>') {
             (discard) ParseFileResult_addSpan(
-                outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_PUNCTUATION);
+                outResult, (u32) i, (u32) (i + 1u), lineNum, colNum, HL_KIND_TAG);
             i = i + 1u;
             colNum = colNum + 1u;
         } else {

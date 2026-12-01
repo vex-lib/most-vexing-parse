@@ -121,6 +121,30 @@ static u8 BracketLexer_lastCodeChar(string source, bytes lineStart, bytes lineEn
     return end > lineStart ? (u8) source[end - 1u] : 0u;
 }
 
+static bool BracketLexer_endsWithBackslash(string source, bytes lineStart, bytes lineEnd)
+{
+    bytes end = lineEnd;
+    while (end > lineStart &&
+           (source[end - 1u] == ' ' || source[end - 1u] == '\t' || source[end - 1u] == '\r')) {
+        end = end - 1u;
+    }
+    return end > lineStart && source[end - 1u] == '\\';
+}
+
+static u8 BracketLexer_nextCodeChar(string source, bytes pos, bytes length)
+{
+    bytes s = pos;
+    while (s < length) {
+        u8 ch = (u8) source[s];
+        if (ch == (u8) ' ' || ch == (u8) '\t' || ch == (u8) '\r' || ch == (u8) '\n') {
+            s = s + 1u;
+            continue;
+        }
+        return ch;
+    }
+    return 0u;
+}
+
 static bool BracketLexer_checkCondition(GrammarReport *gram, ParseLangId lang,
                                         ParseLocation loc, string source,
                                         bytes afterKw, bytes lineEnd, bool isForLoop)
@@ -696,6 +720,7 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
 
     bool inBlockComment = false;
     bool inDocComment = false;
+    bool inPreprocCont = false;
     u32 pendingBranchDepths[16u];
     u32 pendingBranchCount = 0u;
     bool sawIfKeyword = false;
@@ -726,11 +751,15 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
             continue;
         }
 
+        bool lineIsMacroBody = inPreprocCont;
         if (!inBlockComment && cfg.hasPreprocessor && source[p] == '#') {
             BracketLexer_handlePreprocessor(lang, index, gram, outResult, fileId, dirId, source, lineStart, lineEnd, lineNum);
+            inPreprocCont = BracketLexer_endsWithBackslash(source, lineStart, lineEnd);
             lineNum = lineNum + 1u;
             continue;
         }
+        if (inPreprocCont)
+            inPreprocCont = BracketLexer_endsWithBackslash(source, lineStart, lineEnd);
 
         if (!inBlockComment)
             BracketLexer_checkColRowSwap(gram, lang, fileId, lineNum, source, p, lineEnd);
@@ -892,7 +921,7 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                     outResult, (u32) p, (u32) (p + 1u), lineNum, (u32) (p - lineStart) + 1u, HL_KIND_PUNCTUATION);
                 if (parenDepth > 0u) {
                     parenDepth = parenDepth - 1u;
-                } else {
+                } else if (!lineIsMacroBody) {
                     ParseLocation ploc;
                     ploc.fileId = fileId;
                     ploc.line = lineNum;
@@ -1021,7 +1050,7 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                     outResult, (u32) p, (u32) (p + 1u), lineNum, (u32) (p - lineStart) + 1u, HL_KIND_PUNCTUATION);
                 if (bracketDepth > 0u) {
                     bracketDepth = bracketDepth - 1u;
-                } else {
+                } else if (!lineIsMacroBody) {
                     ParseLocation bloc;
                     bloc.fileId = fileId;
                     bloc.line = lineNum;
@@ -1065,15 +1094,17 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                 (discard) ParseFileResult_addSpan(
                     outResult, (u32) p, (u32) (p + 1u), lineNum, (u32) (p - lineStart) + 1u, HL_KIND_PUNCTUATION);
                 if (braceDepth == 0u) {
-                    ParseLocation bloc;
-                    bloc.fileId = fileId;
-                    bloc.line = lineNum;
-                    bloc.column = (u32) (p - lineStart) + 1u;
-                    bloc.byteStart = (u32) p;
-                    bloc.byteEnd = (u32) (p + 1u);
-                    (discard) GrammarReport_emit(
-                        gram, GRAMMAR_DIAG_UNBALANCED_BRACES, GRAMMAR_TIER_HARD_COMPILE, lang, bloc,
-                        "unexpected '}' without matching '{'", "remove stray '}'");
+                    if (!lineIsMacroBody) {
+                        ParseLocation bloc;
+                        bloc.fileId = fileId;
+                        bloc.line = lineNum;
+                        bloc.column = (u32) (p - lineStart) + 1u;
+                        bloc.byteStart = (u32) p;
+                        bloc.byteEnd = (u32) (p + 1u);
+                        (discard) GrammarReport_emit(
+                            gram, GRAMMAR_DIAG_UNBALANCED_BRACES, GRAMMAR_TIER_HARD_COMPILE, lang, bloc,
+                            "unexpected '}' without matching '{'", "remove stray '}'");
+                    }
                     p = p + 1u;
                     continue;
                 }
@@ -1319,8 +1350,10 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                 }
 
                 if (BracketLexer_inList(word, cfg.typeKeywords, cfg.typeKeywordCount)) {
-                    sawTypeWord = true;
-                    BracketLexer_copySlice(lastTypeWord, PARSE_NAME_CAP, word, strlen(word));
+                    if (parenDepth == 0u) {
+                        sawTypeWord = true;
+                        BracketLexer_copySlice(lastTypeWord, PARSE_NAME_CAP, word, strlen(word));
+                    }
                     (discard) ParseFileResult_addSpan(
                         outResult, loc.byteStart, loc.byteEnd, loc.line, loc.column, HL_KIND_TYPE);
                     prevMemberOp = false;
@@ -1369,13 +1402,15 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
 
                 if (isCall && activeFnId == 0u && (sawTypeWord || sawRustFn || (modFlags != META_FLAG_NONE))) {
                     bytes closeParen = look + 1u;
-                    while (closeParen < lineEnd && source[closeParen] != ')')
-                        closeParen = closeParen + 1u;
+                    u32 pNest = 1u;
+                    while (closeParen < lineEnd && pNest > 0u) {
+                        if (source[closeParen] == '(')
+                            pNest = pNest + 1u;
+                        else if (source[closeParen] == ')')
+                            pNest = pNest - 1u;
 
-                    if (closeParen >= lineEnd) {
-                        (discard) GrammarReport_emit(
-                            gram, GRAMMAR_DIAG_UNBALANCED_PARENS, GRAMMAR_TIER_HARD_COMPILE, lang, loc,
-                            "unclosed '(' in function parameter list", "add closing ')'");
+                        if (pNest > 0u)
+                            closeParen = closeParen + 1u;
                     }
 
                     ParseMetaEntry fm;
@@ -1395,39 +1430,52 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                     fm.loc = loc;
                     BracketLexer_copySlice(fm.name, PARSE_NAME_CAP, word, strlen(word));
                     BracketLexer_copySlice(fm.typeName, PARSE_NAME_CAP, lastTypeWord, strlen(lastTypeWord));
-                    if (closeParen > look + 1u)
+                    if (pNest == 0u && closeParen > look + 1u)
                         BracketLexer_copySlice(fm.signature, PARSE_SIG_CAP, source + look + 1u, closeParen - (look + 1u));
 
                     u32 fid = ParseProjectIndex_addMeta(index, &fm);
-                    bytes afterParen = BracketLexer_skipSpaces(source, closeParen < lineEnd ? closeParen + 1u : lineEnd, lineEnd);
-                    bool isProto = false;
-                    for (bytes scan = afterParen; scan < lineEnd; scan++) {
-                        if (source[scan] == '{')
-                            break;
-
-                        if (source[scan] == ';') {
-                            isProto = true;
-                            break;
-                        }
-                    }
-                    if (!isProto && (fm.flags & META_FLAG_ABSTRACT) == 0u) {
-                        activeFnId = fid;
-                        activeFnDepth = braceDepth + 1u;
-                    }
                     (discard) ParseFileResult_addSpan(
                         outResult, loc.byteStart, loc.byteEnd, loc.line, loc.column, HL_KIND_FUNCTION);
                     (discard) ParseFileResult_addSpan(
                         outResult, (u32) look, (u32) (look + 1u), lineNum, (u32) (look - lineStart) + 1u, HL_KIND_PUNCTUATION);
-                    BracketLexer_inspectParams(spec, index, outResult, seq, gram, fileId, dirId, fid,
-                                               source, lineStart, look + 1u, closeParen, lineNum);
-                    if (closeParen < lineEnd) {
+
+                    if (pNest == 0u) {
+                        bytes afterParen = BracketLexer_skipSpaces(source, closeParen + 1u, lineEnd);
+                        bool isProto = false;
+                        for (bytes scan = afterParen; scan < lineEnd; scan++) {
+                            if (source[scan] == '{')
+                                break;
+
+                            if (source[scan] == ';') {
+                                isProto = true;
+                                break;
+                            }
+                        }
+                        if (!isProto && (fm.flags & META_FLAG_ABSTRACT) == 0u) {
+                            activeFnId = fid;
+                            activeFnDepth = braceDepth + 1u;
+                        }
+                        BracketLexer_inspectParams(spec, index, outResult, seq, gram, fileId, dirId, fid,
+                                                   source, lineStart, look + 1u, closeParen, lineNum);
                         (discard) ParseFileResult_addSpan(
                             outResult, (u32) closeParen, (u32) (closeParen + 1u),
                             lineNum, (u32) (closeParen - lineStart) + 1u, HL_KIND_PUNCTUATION);
+                        p = closeParen + 1u;
+                    } else {
+                        parenDepth = parenDepth + 1u;
+                        lastParenLoc.fileId = fileId;
+                        lastParenLoc.line = lineNum;
+                        lastParenLoc.column = (u32) (look - lineStart) + 1u;
+                        lastParenLoc.byteStart = (u32) look;
+                        lastParenLoc.byteEnd = (u32) (look + 1u);
+                        if ((fm.flags & META_FLAG_ABSTRACT) == 0u) {
+                            activeFnId = fid;
+                            activeFnDepth = braceDepth + 1u;
+                        }
+                        p = look + 1u;
                     }
                     sawTypeWord = false;
                     sawRustFn = false;
-                    p = closeParen < lineEnd ? closeParen + 1u : lineEnd;
                     continue;
                 }
 
@@ -1450,10 +1498,21 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                     if (cfg.hasManualMemory && activeFnId != 0u &&
                         BracketLexer_inList(word, cfg.freeFuncs, cfg.freeFuncCount)) {
                         bytes scan = look + 1u;
+                        u32 argDepth = 1u;
                         utf8 argName[PARSE_NAME_CAP];
                         memset(argName, 0, sizeof(argName));
-                        while (scan < lineEnd && source[scan] != ')') {
-                            if (BracketLexer_isIdentStart((u8) source[scan])) {
+                        while (scan < lineEnd && argDepth > 0u) {
+                            if (source[scan] == '(') {
+                                argDepth = argDepth + 1u;
+                                scan = scan + 1u;
+                                continue;
+                            }
+                            if (source[scan] == ')') {
+                                argDepth = argDepth - 1u;
+                                scan = scan + 1u;
+                                continue;
+                            }
+                            if (argDepth == 1u && BracketLexer_isIdentStart((u8) source[scan])) {
                                 bytes a0 = scan;
                                 while (scan < lineEnd && BracketLexer_isIdentCont((u8) source[scan]))
                                     scan = scan + 1u;
@@ -1478,7 +1537,7 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                                 (discard) ParseProjectIndex_addUsage(index, &fu);
                             }
                         }
-                        p = scan < lineEnd ? scan + 1u : lineEnd;
+                        p = scan;
                     }
 
                     BracketLexer_copySlice(prevIdent, PARSE_NAME_CAP, word, strlen(word));
@@ -1632,8 +1691,10 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
                     (discard) ParseFileResult_addSpan(
                         outResult, loc.byteStart, loc.byteEnd, loc.line, loc.column, HL_KIND_VARIABLE);
                 } else if (word[0] >= 'A' && word[0] <= 'Z') {
-                    sawTypeWord = true;
-                    BracketLexer_copySlice(lastTypeWord, PARSE_NAME_CAP, word, strlen(word));
+                    if (parenDepth == 0u) {
+                        sawTypeWord = true;
+                        BracketLexer_copySlice(lastTypeWord, PARSE_NAME_CAP, word, strlen(word));
+                    }
                     ParseUsageEntry tu;
                     memset(&tu, 0, sizeof(ParseUsageEntry));
                     tu.fileId = fileId;
@@ -1667,11 +1728,25 @@ bool BracketLexer_parse(const BracketLangSpec *spec, ParseProjectIndex *index,
             p = p + 1u;
         }
 
-        if (lineNeedsSemi && !inBlockComment && parenDepth == 0u) {
+        if (lineNeedsSemi && !inBlockComment && !lineIsMacroBody && parenDepth == 0u && bracketDepth == 0u) {
             u8 lastCh = BracketLexer_lastCodeChar(source, lineStart, lineEnd);
-            if (lastCh != 0u && lastCh != (u8) ';' && lastCh != (u8) '{' &&
-                lastCh != (u8) '}' && lastCh != (u8) ',' && lastCh != (u8) '(' &&
-                lastCh != (u8) ':' && lastCh != (u8) '\\') {
+            u8 nextCh = BracketLexer_nextCodeChar(source, i, length);
+            bool endsContinuation = (lastCh == 0u || lastCh == (u8) ';' || lastCh == (u8) '{' ||
+                lastCh == (u8) '}' || lastCh == (u8) ',' || lastCh == (u8) '(' ||
+                lastCh == (u8) '[' || lastCh == (u8) ':' || lastCh == (u8) '\\' ||
+                lastCh == (u8) '=' || lastCh == (u8) '+' || lastCh == (u8) '-' ||
+                lastCh == (u8) '*' || lastCh == (u8) '/' || lastCh == (u8) '%' ||
+                lastCh == (u8) '&' || lastCh == (u8) '|' || lastCh == (u8) '^' ||
+                lastCh == (u8) '?' || lastCh == (u8) '!' || lastCh == (u8) '<' ||
+                lastCh == (u8) '>' || lastCh == (u8) '.');
+            bool nextContinues = (nextCh == (u8) '&' || nextCh == (u8) '|' ||
+                nextCh == (u8) '?' || nextCh == (u8) ':' || nextCh == (u8) '+' ||
+                nextCh == (u8) '-' || nextCh == (u8) '*' || nextCh == (u8) '/' ||
+                nextCh == (u8) '%' || nextCh == (u8) '=' || nextCh == (u8) '!' ||
+                nextCh == (u8) '<' || nextCh == (u8) '>' || nextCh == (u8) '.' ||
+                nextCh == (u8) ')' || nextCh == (u8) ']' || nextCh == (u8) ',' ||
+                nextCh == (u8) ';' || nextCh == (u8) '"');
+            if (!endsContinuation && !nextContinues) {
                 ParseLocation sloc;
                 sloc.fileId = fileId;
                 sloc.line = lineNum;

@@ -149,6 +149,9 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
 
     bool pendingAbstract = false;
     bool inTripleDoc = false;
+    u8 tripleDocQuote = (u8) '"';
+    bool inYamlBlockScalar = false;
+    u32 yamlBlockIndent = 0u;
     u32 lineNum = 1u;
     bytes i = 0u;
 
@@ -203,7 +206,9 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
         if (inTripleDoc) {
             bytes q = p;
             while (q + 2u < lineEnd) {
-                if (source[q] == '"' && source[q + 1u] == '"' && source[q + 2u] == '"') {
+                if ((u8) source[q] == tripleDocQuote &&
+                    (u8) source[q + 1u] == tripleDocQuote &&
+                    (u8) source[q + 2u] == tripleDocQuote) {
                     inTripleDoc = false;
                     q = q + 3u;
                     break;
@@ -269,35 +274,51 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
         }
 
         if (lang == PARSE_LANG_YAML) {
+            if (inYamlBlockScalar) {
+                if (indent > yamlBlockIndent) {
+                    (discard) ParseFileResult_addSpan(
+                        outResult, (u32) p, (u32) lineEnd, lineNum, indent + 1u, HL_KIND_STRING);
+                    lineNum = lineNum + 1u;
+                    continue;
+                }
+                inYamlBlockScalar = false;
+            }
             bool isListOrDoc = source[p] == '-' ||
                                (p + 2u < lineEnd && source[p] == '.' && source[p + 1u] == '.' && source[p + 2u] == '.');
-            if (!isListOrDoc) {
-                bool foundColon = false;
-                for (bytes s = p; s < lineEnd; s++) {
-                    if (source[s] == '#')
-                        break;
+            bytes colonPos = lineEnd;
+            for (bytes s = p; s < lineEnd; s++) {
+                if (source[s] == '#')
+                    break;
 
-                    if (source[s] == ':') {
-                        foundColon = true;
-                        break;
-                    }
+                if (source[s] == ':') {
+                    colonPos = s;
+                    break;
                 }
-                if (!foundColon) {
-                    ParseLocation yloc;
-                    yloc.fileId = fileId;
-                    yloc.line = lineNum;
-                    yloc.column = indent + 1u;
-                    yloc.byteStart = (u32) p;
-                    yloc.byteEnd = (u32) lineEnd;
-                    (discard) GrammarReport_emit(
-                        gram, GRAMMAR_DIAG_YAML_MISSING_COLON, GRAMMAR_TIER_HARD_COMPILE, lang, yloc,
-                        "YAML mapping entry missing ':' separator",
-                        "add ': value' after key");
+            }
+            if (colonPos < lineEnd) {
+                bytes v = colonPos + 1u;
+                while (v < lineEnd && (source[v] == ' ' || source[v] == '\t'))
+                    v = v + 1u;
+
+                if (v < lineEnd && (source[v] == '|' || source[v] == '>')) {
+                    inYamlBlockScalar = true;
+                    yamlBlockIndent = indent;
                 }
+            } else if (!isListOrDoc) {
+                ParseLocation yloc;
+                yloc.fileId = fileId;
+                yloc.line = lineNum;
+                yloc.column = indent + 1u;
+                yloc.byteStart = (u32) p;
+                yloc.byteEnd = (u32) lineEnd;
+                (discard) GrammarReport_emit(
+                    gram, GRAMMAR_DIAG_YAML_MISSING_COLON, GRAMMAR_TIER_HARD_COMPILE, lang, yloc,
+                    "YAML mapping entry missing ':' separator",
+                    "add ': value' after key");
             }
         }
 
-        if (lang == PARSE_LANG_PYTHON && TabLexer_isIdentStart((u8) source[p])) {
+        if (lang == PARSE_LANG_PYTHON && parenDepth == 0u && bracketDepth == 0u && TabLexer_isIdentStart((u8) source[p])) {
             bytes kwEnd = p;
             while (kwEnd < lineEnd && TabLexer_isIdentCont((u8) source[kwEnd]))
                 kwEnd = kwEnd + 1u;
@@ -335,8 +356,16 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
                     trimEnd = trimEnd - 1u;
                 }
                 if (trimEnd > p) {
+                    i32 lineParenBal = 0;
+                    for (bytes ps = p; ps < trimEnd; ps++) {
+                        if (source[ps] == '(' || source[ps] == '[' || source[ps] == '{')
+                            lineParenBal = lineParenBal + 1;
+                        else if (source[ps] == ')' || source[ps] == ']' || source[ps] == '}')
+                            lineParenBal = lineParenBal - 1;
+                    }
                     u8 lastCh = (u8) source[trimEnd - 1u];
-                    if (lastCh != (u8) ':' && lastCh != (u8) '\\' && lastCh != (u8) '(') {
+                    if (lineParenBal == 0 && lastCh != (u8) ':' && lastCh != (u8) '\\' &&
+                        lastCh != (u8) '(' && lastCh != (u8) '[' && lastCh != (u8) ',') {
                         ParseLocation ploc;
                         ploc.fileId = fileId;
                         ploc.line = lineNum;
@@ -408,7 +437,7 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
             if (c == (u8) ')') {
                 if (parenDepth > 0u) {
                     parenDepth = parenDepth - 1u;
-                } else {
+                } else if (lang != PARSE_LANG_SHELL) {
                     ParseLocation ploc;
                     ploc.fileId = fileId;
                     ploc.line = lineNum;
@@ -454,6 +483,34 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
 
             if (c == (u8) '"' || (lang == PARSE_LANG_PYTHON && c == (u8) '\'')) {
                 u8 q = c;
+                if (cfg.usesTripleQuoteDoc && p + 2u < lineEnd &&
+                    (u8) source[p + 1u] == q && (u8) source[p + 2u] == q) {
+                    bytes sStart = p;
+                    p = p + 3u;
+                    bool closed = false;
+                    while (p + 2u < lineEnd) {
+                        if ((u8) source[p] == q && (u8) source[p + 1u] == q && (u8) source[p + 2u] == q) {
+                            p = p + 3u;
+                            closed = true;
+                            break;
+                        }
+                        p = p + 1u;
+                    }
+                    if (!closed) {
+                        p = lineEnd;
+                        inTripleDoc = true;
+                        tripleDocQuote = q;
+                        lastDocOpenLoc.fileId = fileId;
+                        lastDocOpenLoc.line = lineNum;
+                        lastDocOpenLoc.column = (u32) (sStart - lineStart) + 1u;
+                        lastDocOpenLoc.byteStart = (u32) sStart;
+                        lastDocOpenLoc.byteEnd = (u32) lineEnd;
+                    }
+                    (discard) ParseFileResult_addSpan(
+                        outResult, (u32) sStart, (u32) p, lineNum, (u32) (sStart - lineStart) + 1u, HL_KIND_STRING);
+                    prevDot = false;
+                    continue;
+                }
                 bytes sStart = p;
                 p = p + 1u;
                 while (p < lineEnd && (u8) source[p] != q) {
@@ -464,7 +521,7 @@ bool TabLexer_parse(const TabLangSpec *spec, ParseProjectIndex *index,
                 }
                 if (p < lineEnd) {
                     p = p + 1u;
-                } else {
+                } else if (lang != PARSE_LANG_SHELL && lang != PARSE_LANG_TOML) {
                     ParseLocation sloc;
                     sloc.fileId = fileId;
                     sloc.line = lineNum;
