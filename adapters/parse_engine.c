@@ -2,6 +2,7 @@
 #include "adapters/parse_adapter.h"
 #include "nio/parse_memory.h"
 
+#include <stdio.h>
 #include <string.h>
 
 ;;DEFINITION
@@ -77,6 +78,42 @@ ParseLangId ParseFileResult_lang(const ParseFileResult *res)
         return PARSE_LANG_UNKNOWN;
 
     return (*res).lang;
+}
+
+;;GETTER
+ParseLangVersion ParseFileResult_version(const ParseFileResult *res)
+{
+    if (!res)
+        return PARSE_VER_AUTO;
+
+    return (*res).version;
+}
+
+;;SETTER
+fn ParseFileResult_setVersion(ParseFileResult *res, ParseLangVersion version)
+{
+    if (!res)
+        return;
+
+    (*res).version = version;
+}
+
+;;GETTER
+bool ParseFileResult_hasEntryPoint(const ParseFileResult *res)
+{
+    if (!res)
+        return false;
+
+    return (*res).hasEntryPoint;
+}
+
+;;SETTER
+fn ParseFileResult_setHasEntryPoint(ParseFileResult *res, bool hasEntryPoint)
+{
+    if (!res)
+        return;
+
+    (*res).hasEntryPoint = hasEntryPoint;
 }
 
 ;;GETTER
@@ -435,6 +472,121 @@ const ParseAdapter *ParseEngine_findAdapter(const ParseEngine *engine, ParseLang
     return nullptr;
 }
 
+;;SETTER
+fn ParseEngine_setLangVersion(ParseEngine *engine, ParseLangId lang, ParseLangVersion ver)
+{
+    if (!engine || (u32) lang >= PARSE_MAX_ADAPTERS)
+        return;
+
+    (*engine).langVersions[(u32) lang] = ver;
+}
+
+;;GETTER
+ParseLangVersion ParseEngine_langVersion(const ParseEngine *engine, ParseLangId lang)
+{
+    if (!engine || (u32) lang >= PARSE_MAX_ADAPTERS)
+        return PARSE_VER_AUTO;
+
+    return (*engine).langVersions[(u32) lang];
+}
+
+/**
+ * Loads multi-language version overrides from a .smc/project.json file
+ * (e.g. "languages": { "c": "c23", "java": "java25" } for JNI projects).
+ * @param engine     target ParseEngine
+ * @param configPath path to .smc/project.json
+ * @return true if config was read and parsed
+ */
+bool ParseEngine_loadProjectConfig(ParseEngine *engine, string configPath)
+{
+    if (!engine || !configPath)
+        return false;
+
+    FILE *f = fopen(configPath, "rb");
+    if (!f)
+        return false;
+
+    if (fseek(f, 0, SEEK_END) != 0) {
+        fclose(f);
+        return false;
+    }
+    i64 sz = ftell(f);
+    if (sz <= 0 || sz > 65536) {
+        fclose(f);
+        return false;
+    }
+    rewind(f);
+
+    utf8 *buf = (utf8*) MemoryArena_alloc(Parse_arena(), 0, (bytes) sz + 1u);
+    if (!buf) {
+        fclose(f);
+        return false;
+    }
+    bytes got = fread(buf, 1u, (bytes) sz, f);
+    fclose(f);
+    buf[got] = 0u;
+
+    string langSec = strstr(buf, "\"languages\"");
+    if (!langSec) {
+        (discard) MemoryArena_free(Parse_arena(), buf);
+        return true;
+    }
+    string brace = strchr(langSec, '{');
+    if (!brace) {
+        (discard) MemoryArena_free(Parse_arena(), buf);
+        return true;
+    }
+
+    string p = brace + 1;
+    while (*p != 0 && *p != '}') {
+        while (*p != 0 && *p != '"' && *p != '}')
+            p = p + 1;
+
+        if (*p != '"')
+            break;
+
+        p = p + 1;
+        string kStart = p;
+        while (*p != 0 && *p != '"')
+            p = p + 1;
+
+        bytes kLen = (bytes) (p - kStart);
+        if (*p == '"')
+            p = p + 1;
+
+        while (*p != 0 && *p != '"' && *p != '}')
+            p = p + 1;
+
+        if (*p != '"')
+            break;
+
+        p = p + 1;
+        string vStart = p;
+        while (*p != 0 && *p != '"')
+            p = p + 1;
+
+        bytes vLen = (bytes) (p - vStart);
+        if (*p == '"')
+            p = p + 1;
+
+        if (kLen > 0u && kLen < 32u && vLen > 0u && vLen < 32u) {
+            utf8 kBuf[32];
+            utf8 vBuf[32];
+            memcpy(kBuf, kStart, kLen);
+            kBuf[kLen] = 0u;
+            memcpy(vBuf, vStart, vLen);
+            vBuf[vLen] = 0u;
+            ParseLangId lid = ParseLangId_fromName(kBuf);
+            ParseLangVersion ver = ParseLangVersion_fromName(vBuf);
+            if (lid != PARSE_LANG_UNKNOWN && ver != PARSE_VER_AUTO)
+                ParseEngine_setLangVersion(engine, lid, ver);
+        }
+    }
+
+    (discard) MemoryArena_free(Parse_arena(), buf);
+    return true;
+}
+
 /**
  * Registers a directory in the engine's global ParseProjectIndex.
  * @param engine      target ParseEngine
@@ -485,11 +637,60 @@ ParseFileResult *ParseEngine_parseFile(ParseEngine *engine, u32 dirId, string pa
     if (!res)
         return nullptr;
 
+    ParseLangVersion ver = ParseEngine_langVersion(engine, lang);
+    if (ver == PARSE_VER_AUTO)
+        ver = ParseLangVersion_detect(lang, source, length);
+
+    ParseFileResult_setVersion(res, ver);
+
     ParseAdapter activeAdapter = *adapter;
     if (!activeAdapter.parse(idx, res, fileId, dirId, source, length)) {
         ParseFileResult_destroy(res);
         return nullptr;
     }
+
+    bool hasEntry = false;
+    if (fKind == PARSE_FILE_SOURCE) {
+        if (lang == PARSE_LANG_PYTHON) {
+            hasEntry = (strstr(source, "__main__") != nullptr);
+        } else if (lang == PARSE_LANG_SHELL || lang == PARSE_LANG_LUA) {
+            hasEntry = (length > 0u);
+        } else if (lang == PARSE_LANG_C || lang == PARSE_LANG_CPP ||
+                   lang == PARSE_LANG_OBJC || lang == PARSE_LANG_OBJCPP ||
+                   lang == PARSE_LANG_JAVA || lang == PARSE_LANG_RUST ||
+                   lang == PARSE_LANG_CSHARP || lang == PARSE_LANG_GO ||
+                   lang == PARSE_LANG_SWIFT || lang == PARSE_LANG_KOTLIN ||
+                   lang == PARSE_LANG_ZIG || lang == PARSE_LANG_ODIN ||
+                   lang == PARSE_LANG_ARDUINO) {
+            u32 mCount = ParseProjectIndex_metaCount(idx);
+            for (u32 mi = 0u; mi < mCount; mi++) {
+                const ParseMetaEntry *me = ParseProjectIndex_metaAt(idx, mi);
+                if (!me || (*me).fileId != fileId)
+                    continue;
+
+                if ((*me).kind != META_KIND_FUNCTION && (*me).kind != META_KIND_METHOD)
+                    continue;
+
+                if (strcmp((*me).name, "main") == 0 ||
+                    (lang == PARSE_LANG_CSHARP && strcmp((*me).name, "Main") == 0) ||
+                    (lang == PARSE_LANG_ARDUINO && strcmp((*me).name, "setup") == 0)) {
+                    hasEntry = true;
+                    break;
+                }
+            }
+            if (!hasEntry && (lang == PARSE_LANG_C || lang == PARSE_LANG_CPP ||
+                              lang == PARSE_LANG_OBJC || lang == PARSE_LANG_JAVA ||
+                              lang == PARSE_LANG_RUST)) {
+                if (strstr(source, "void main(") != nullptr ||
+                    strstr(source, "int main(") != nullptr ||
+                    strstr(source, "i32 main(") != nullptr ||
+                    strstr(source, "fn main(") != nullptr) {
+                    hasEntry = true;
+                }
+            }
+        }
+    }
+    ParseFileResult_setHasEntryPoint(res, hasEntry);
 
     (discard) VarSequence_analyze(ParseFileResult_sequence(res));
 

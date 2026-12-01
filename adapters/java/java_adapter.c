@@ -1,5 +1,7 @@
 #include "vex.h"
 #include "adapters/parse_adapter.h"
+#include "adapters/java/keywords.h"
+#include "adapters/java/source.h"
 #include "lexer/bracket/bracket_lexer.h"
 
 #include <string.h>
@@ -9,10 +11,10 @@
  * ============================================================================
  * DEFINITION: JavaAdapter
  * ============================================================================
- * Hot-swappable Java language adapter for most-vexing-parse backed by
- * lexer/bracket/. Supports packages, imports, classes, abstract classes,
- * interfaces, enums, @Override annotations, Javadoc comments, and niche
- * String... varargs vs String[] array parameter metadata.
+ * Hot-swappable Java (8/14/16/17/21/25) language adapter backed by
+ * lexer/bracket/ and version-tagged adapters/java/keywords.h + source.h.
+ * Supports packages, imports, final/abstract/sealed classes, records,
+ * interfaces, annotations, JNI native methods, and Java 25 compact void main().
  * ============================================================================
  */
 
@@ -23,7 +25,7 @@
  * ============================================================================
  * --FUNCTIONS----------------------------
  * public   ParseAdapter_java  returns the Java ParseAdapter vtable
- * private  javaAdapterParse   runs BracketLexer with the Java dialect spec
+ * private  javaAdapterParse   runs BracketLexer with version-filtered Java spec
  * ============================================================================
  */
 
@@ -39,16 +41,15 @@ static bool javaAdapterParse(ParseProjectIndex *index, ParseFileResult *outResul
     spec.hasIncrementOp = true;
     spec.pascalCaseTypes = true;
 
-    string kws[] = {
-        "if", "else", "for", "while", "do", "switch", "case", "default",
-        "break", "continue", "return", "package", "import", "class",
-        "interface", "enum", "record", "extends", "implements", "public",
-        "private", "protected", "static", "abstract", "final", "synchronized",
-        "throws", "throw", "try", "catch", "finally", "new", "null", "true", "false"
-    };
-    spec.keywordCount = (u32) (sizeof(kws) / sizeof(kws[0]));
-    for (u32 i = 0u; i < spec.keywordCount; i++)
-        spec.keywords[i] = kws[i];
+    ParseLangVersion ver = ParseFileResult_version(outResult);
+    u32 kwCount = 0u;
+    for (u32 i = 0u; i < PARSE_JAVA_KEYWORD_COUNT && kwCount < BRACKET_SPEC_MAX_WORDS; i++) {
+        if (ver == PARSE_VER_AUTO || PARSE_JAVA_KEYWORDS[i].minVer <= ver) {
+            spec.keywords[kwCount] = PARSE_JAVA_KEYWORDS[i].word;
+            kwCount = kwCount + 1u;
+        }
+    }
+    spec.keywordCount = kwCount;
 
     string types[] = {
         "int", "long", "short", "byte", "float", "double", "boolean", "void",

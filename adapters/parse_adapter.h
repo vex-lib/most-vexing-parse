@@ -18,6 +18,8 @@
  *
  * u32 fileId                  - owning file id in ParseProjectIndex
  * ParseLangId lang            - adapter language that produced this result
+ * ParseLangVersion version    - detected or configured language version
+ * bool hasEntryPoint          - true when file defines a runnable entry point
  * HighlightStream *highlights - owns syntax highlight spans, 1:1
  * VarSequence *sequence       - owns per-file variable sequencing tracker, 1:1
  * GrammarReport *grammar      - owns per-file grammar/semantic diagnostics, 1:1
@@ -25,6 +27,8 @@
 typedef struct ParseFileResult {
     u32 fileId;
     ParseLangId lang;
+    ParseLangVersion version;
+    bool hasEntryPoint;
     HighlightStream *highlights;
     VarSequence *sequence;
     GrammarReport *grammar;
@@ -65,6 +69,7 @@ typedef struct ParseEngine {
     ParseProjectIndex *index;
     ParseAdapter adapters[PARSE_MAX_ADAPTERS];
     u32 adapterCount;
+    ParseLangVersion langVersions[PARSE_MAX_ADAPTERS];
     ParseFileResult **fileResults;
     u32 fileResultCount;
     u32 fileResultCap;
@@ -83,6 +88,10 @@ VarSequence *ParseFileResult_sequence(const ParseFileResult *res);
 GrammarReport *ParseFileResult_grammar(const ParseFileResult *res);
 u32 ParseFileResult_fileId(const ParseFileResult *res);
 ParseLangId ParseFileResult_lang(const ParseFileResult *res);
+ParseLangVersion ParseFileResult_version(const ParseFileResult *res);
+fn ParseFileResult_setVersion(ParseFileResult *res, ParseLangVersion version);
+bool ParseFileResult_hasEntryPoint(const ParseFileResult *res);
+fn ParseFileResult_setHasEntryPoint(ParseFileResult *res, bool hasEntryPoint);
 
 ParseEngine *ParseEngine_0();
 #define ParseEngine(...) CONSTRUCTOR_DISPATCH(ParseEngine, __VA_ARGS__)
@@ -90,6 +99,9 @@ fn ParseEngine_destroy(ParseEngine *engine);
 bool ParseEngine_registerAdapter(ParseEngine *engine, ParseAdapter adapter);
 fn ParseEngine_registerBuiltinAdapters(ParseEngine *engine);
 const ParseAdapter *ParseEngine_findAdapter(const ParseEngine *engine, ParseLangId lang);
+fn ParseEngine_setLangVersion(ParseEngine *engine, ParseLangId lang, ParseLangVersion ver);
+ParseLangVersion ParseEngine_langVersion(const ParseEngine *engine, ParseLangId lang);
+bool ParseEngine_loadProjectConfig(ParseEngine *engine, string configPath);
 
 u32 ParseEngine_addDirectory(ParseEngine *engine, string path, u32 parentDirId);
 ParseFileResult *ParseEngine_parseFile(ParseEngine *engine, u32 dirId, string path,

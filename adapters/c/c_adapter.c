@@ -1,5 +1,7 @@
 #include "vex.h"
 #include "adapters/parse_adapter.h"
+#include "adapters/c/keywords.h"
+#include "adapters/c/source.h"
 #include "lexer/bracket/bracket_lexer.h"
 
 #include <string.h>
@@ -9,10 +11,10 @@
  * ============================================================================
  * DEFINITION: CAdapter
  * ============================================================================
- * Hot-swappable C and C23 language adapter for most-vexing-parse backed by
- * lexer/bracket/. Extracts headers, sources, macros, structs, typedefs,
- * functions, static/global/local variables, re-references, and manual memory
- * alloc/free flow (malloc/free/MemoryArena_alloc/MemoryArena_free).
+ * Hot-swappable C (C89/C99/C11/C17/C23) language adapter for most-vexing-parse
+ * backed by lexer/bracket/ and version-tagged adapters/c/keywords.h + source.h.
+ * Extracts headers, sources, macros, structs, typedefs, functions,
+ * static/global/local variables, re-references, and manual memory alloc/free.
  * ============================================================================
  */
 
@@ -23,7 +25,7 @@
  * ============================================================================
  * --FUNCTIONS----------------------------
  * public   ParseAdapter_c    returns the C/C23 ParseAdapter vtable
- * private  cAdapterParse     runs BracketLexer with the C/C23 dialect spec
+ * private  cAdapterParse     runs BracketLexer with the version-filtered C spec
  * ============================================================================
  */
 
@@ -37,15 +39,15 @@ static bool cAdapterParse(ParseProjectIndex *index, ParseFileResult *outResult,
     spec.hasManualMemory = true;
     spec.hasIncrementOp = true;
 
-    string kws[] = {
-        "if", "else", "for", "while", "do", "switch", "case", "default",
-        "break", "continue", "return", "goto", "sizeof", "typedef", "struct",
-        "union", "enum", "static", "extern", "const", "volatile", "inline",
-        "restrict", "register", "auto", "nullptr", "true", "false"
-    };
-    spec.keywordCount = (u32) (sizeof(kws) / sizeof(kws[0]));
-    for (u32 i = 0u; i < spec.keywordCount; i++)
-        spec.keywords[i] = kws[i];
+    ParseLangVersion ver = ParseFileResult_version(outResult);
+    u32 kwCount = 0u;
+    for (u32 i = 0u; i < PARSE_C_KEYWORD_COUNT && kwCount < BRACKET_SPEC_MAX_WORDS; i++) {
+        if (ver == PARSE_VER_AUTO || PARSE_C_KEYWORDS[i].minVer <= ver) {
+            spec.keywords[kwCount] = PARSE_C_KEYWORDS[i].word;
+            kwCount = kwCount + 1u;
+        }
+    }
+    spec.keywordCount = kwCount;
 
     string types[] = {
         "int", "long", "short", "char", "float", "double", "void", "bool",
