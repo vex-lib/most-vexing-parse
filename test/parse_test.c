@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "parse.h"
+#include "adapters/keywords.h"
 #include "re/primitive/vex-string.h"
 
 #include <assert.h>
@@ -573,6 +574,87 @@ static fn testAllExtendedLanguages(ParseEngine *engine)
     assert(mm != nullptr && ParseFileResult_lang(mm) == PARSE_LANG_OBJCPP);
 }
 
+static fn testCorpusVersionsAndConfidence()
+{
+    assert(PARSE_C_KEYWORD_COUNT >= 40u);
+    assert(PARSE_JAVA_KEYWORD_COUNT >= 40u);
+    assert(PARSE_RUST_KEYWORD_COUNT >= 34u);
+    assert(PARSE_C_CONSTRUCT_COUNT >= 12u);
+    assert(PARSE_JAVA_CONSTRUCT_COUNT >= 9u);
+    assert(PARSE_RUST_CONSTRUCT_COUNT >= 9u);
+
+    ParseEngine *pe = ParseEngine();
+    assert(pe != nullptr);
+    ParseEngine_registerBuiltinAdapters(pe);
+    u32 dir = ParseEngine_addDirectory(pe, "corpus", 0u);
+
+    string c99Src =
+        "#include <stdint.h>\n"
+        "#define DO_STEP(acc, d) \\\n"
+        "    do { \\\n"
+        "        (acc) += (d); \\\n"
+        "    } while (0)\n"
+        "static inline void step(int *restrict p) { int a = 0; DO_STEP(a, 1); }\n";
+    ParseFileResult *rC99 = ParseEngine_parseFile(pe, dir, "corpus/c/c99_features.c", PARSE_LANG_C, c99Src, strlen(c99Src));
+    assert(rC99 != nullptr);
+    assert(ParseFileResult_version(rC99) == PARSE_VER_C99);
+    assert(GrammarReport_countOfTier(ParseFileResult_grammar(rC99), GRAMMAR_TIER_HARD_COMPILE) == 0u);
+
+    string c23Src =
+        "static constexpr int STEP = 4;\n"
+        "static int readVal(int *p) { return p == nullptr ? STEP : *p; }\n";
+    ParseFileResult *rC23 = ParseEngine_parseFile(pe, dir, "corpus/c/c23_features.c", PARSE_LANG_C, c23Src, strlen(c23Src));
+    assert(rC23 != nullptr && ParseFileResult_version(rC23) == PARSE_VER_C23);
+
+    string j8Src = "public final class App { public static void main(String[] args) {} }\n";
+    ParseFileResult *rJ8 = ParseEngine_parseFile(pe, dir, "corpus/java/java8.java", PARSE_LANG_JAVA, j8Src, strlen(j8Src));
+    assert(rJ8 != nullptr && ParseFileResult_version(rJ8) == PARSE_VER_JAVA8);
+
+    string j17Src = "public sealed interface Shape permits Circle {} public record Circle(int r) implements Shape {}\n";
+    ParseFileResult *rJ17 = ParseEngine_parseFile(pe, dir, "corpus/java/java17.java", PARSE_LANG_JAVA, j17Src, strlen(j17Src));
+    assert(rJ17 != nullptr && ParseFileResult_version(rJ17) == PARSE_VER_JAVA17);
+
+    string j25Src = "void main() { IO.println(\"hi\"); }\n";
+    ParseFileResult *rJ25 = ParseEngine_parseFile(pe, dir, "corpus/java/java25.java", PARSE_LANG_JAVA, j25Src, strlen(j25Src));
+    assert(rJ25 != nullptr && ParseFileResult_version(rJ25) == PARSE_VER_JAVA25);
+
+    string rs21Src = "pub async fn run() { println!(\"ok\"); }\n";
+    ParseFileResult *rRs21 = ParseEngine_parseFile(pe, dir, "corpus/rust/r21.rs", PARSE_LANG_RUST, rs21Src, strlen(rs21Src));
+    assert(rRs21 != nullptr && ParseFileResult_version(rRs21) == PARSE_VER_RUST2021);
+
+    string rs24Src = "pub gen fn ticks() -> u32 { yield 1; }\n";
+    ParseFileResult *rRs24 = ParseEngine_parseFile(pe, dir, "corpus/rust/r24.rs", PARSE_LANG_RUST, rs24Src, strlen(rs24Src));
+    assert(rRs24 != nullptr && ParseFileResult_version(rRs24) == PARSE_VER_RUST2024);
+
+    string confSrc = "int bad() { int *p = MemoryArena_alloc(a, 0, 8); MemoryArena_free(a, p); MemoryArena_free(a, p); int x = (1 + 2; return x; }\n";
+    ParseFileResult *rConf = ParseEngine_parseFile(pe, dir, "corpus/c/conf.c", PARSE_LANG_C, confSrc, strlen(confSrc));
+    assert(rConf != nullptr);
+    const GrammarReport *cg = ParseFileResult_grammar(rConf);
+    assert(GrammarReport_count(cg) >= 1u);
+    const GrammarDiagnostic *gd = GrammarReport_at(cg, 0u);
+    assert(gd != nullptr && (*gd).confidence == PARSE_CONF_LEXICAL);
+    const VarSequence *cs = ParseFileResult_sequence(rConf);
+    assert(VarSequence_diagCount(cs) >= 1u);
+    const SeqDiagnostic *sd = VarSequence_diagAt(cs, 0u);
+    assert(sd != nullptr && (*sd).confidence == PARSE_CONF_STRUCTURAL);
+
+    FILE *cf = fopen("/tmp/parse_project_jni.json", "wb");
+    assert(cf != nullptr);
+    string jniCfg = "{ \"languages\": { \"c\": \"c23\", \"java\": \"java25\" } }\n";
+    (discard) fwrite(jniCfg, 1u, strlen(jniCfg), cf);
+    fclose(cf);
+    assert(ParseEngine_loadProjectConfig(pe, "/tmp/parse_project_jni.json"));
+    assert(ParseEngine_langVersion(pe, PARSE_LANG_C) == PARSE_VER_C23);
+    assert(ParseEngine_langVersion(pe, PARSE_LANG_JAVA) == PARSE_VER_JAVA25);
+    ParseFileResult *jniC = ParseEngine_parseFile(pe, dir, "jni/native.c", PARSE_LANG_C, "int f() { return 1; }\n", 22u);
+    ParseFileResult *jniJ = ParseEngine_parseFile(pe, dir, "jni/Bridge.java", PARSE_LANG_JAVA, "public class Bridge {}\n", 23u);
+    assert(jniC != nullptr && ParseFileResult_version(jniC) == PARSE_VER_C23);
+    assert(jniJ != nullptr && ParseFileResult_version(jniJ) == PARSE_VER_JAVA25);
+    remove("/tmp/parse_project_jni.json");
+
+    ParseEngine_destroy(pe);
+}
+
 i32 main()
 {
     ParseEngine *engine = ParseEngine();
@@ -585,6 +667,7 @@ i32 main()
     testFourDiagnosticTiers(engine);
     testAllExtendedLanguages(engine);
     testGraphAndCompileCommandsEmission();
+    testCorpusVersionsAndConfidence();
 
     ParseProjectIndex *idx = ParseEngine_index(engine);
     print("parse_test PASS: dirs=", ParseProjectIndex_dirCount(idx),
